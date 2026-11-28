@@ -7,8 +7,12 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
@@ -16,10 +20,13 @@ import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.io.ByteArrayInputStream
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -43,13 +50,29 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var shortcutAdapter: ShortcutAdapter
     private var blockedCounter = 0
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private var isScreenLocked = false
+
+    private val screenTimerRunnable = object : Runnable {
+        override fun run() {
+            if (config.screenTimeEnabled && !isScreenLocked) {
+                config = config.copy(usedScreenMinutes = config.usedScreenMinutes + 1)
+                settingsManager.saveConfig(config)
+                if (config.usedScreenMinutes >= config.dailyLimitMinutes) {
+                    triggerScreenTimeLock()
+                }
+            }
+            timerHandler.postDelayed(this, 60_000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-
         settingsManager = SettingsManager(this)
         config = settingsManager.loadConfig()
+
+        applyThemeAndLocale(config.themeMode, config.languageCode)
+        setContentView(R.layout.activity_main)
 
         bindViews()
         setupResponsiveGrid()
@@ -57,9 +80,15 @@ class MainActivity : AppCompatActivity() {
         setupListeners()
         refreshUiFromConfig()
 
+        if (config.screenTimeEnabled && config.usedScreenMinutes >= config.dailyLimitMinutes) {
+            triggerScreenTimeLock()
+        }
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (blockedOverlay.visibility == View.VISIBLE) {
+                if (isScreenLocked) {
+                    promptUnlockPin()
+                } else if (blockedOverlay.visibility == View.VISIBLE) {
                     showHome()
                 } else if (webView.visibility == View.VISIBLE && webView.canGoBack()) {
                     webView.goBack()
@@ -70,6 +99,37 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        timerHandler.removeCallbacks(screenTimerRunnable)
+        timerHandler.postDelayed(screenTimerRunnable, 60_000L)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        timerHandler.removeCallbacks(screenTimerRunnable)
+    }
+
+    private fun applyThemeAndLocale(themeMode: String, languageCode: String) {
+        val nightMode = when (themeMode) {
+            "light" -> AppCompatDelegate.MODE_NIGHT_NO
+            "system" -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            else -> AppCompatDelegate.MODE_NIGHT_YES
+        }
+        if (AppCompatDelegate.getDefaultNightMode() != nightMode) {
+            AppCompatDelegate.setDefaultNightMode(nightMode)
+        }
+
+        val locales = if (languageCode == "system") {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(languageCode)
+        }
+        if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != locales.toLanguageTags()) {
+            AppCompatDelegate.setApplicationLocales(locales)
+        }
     }
 
     private fun bindViews() {
@@ -102,7 +162,7 @@ class MainActivity : AppCompatActivity() {
             items = config.shortcuts,
             onClick = { shortcut -> navigateTo(shortcut.url) },
             onLongClick = { position, shortcut ->
-                promptPinThen {
+                promptSettingsPinThen {
                     AlertDialog.Builder(this)
                         .setTitle("Supprimer le raccourci ?")
                         .setMessage("Retirer « ${shortcut.name} » de l'accueil enfant ?")
@@ -179,7 +239,6 @@ class MainActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val targetUrl = request?.url?.toString() ?: return false
                 if (!targetUrl.startsWith("http://") && !targetUrl.startsWith("https://")) {
-                    // Block external app intents (market://, intent://, etc.)
                     if (config.protectionEnabled && config.blockPopups) {
                         incrementBlockedCount()
                         return true
@@ -214,14 +273,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        btnHome.setOnClickListener { showHome() }
+        btnHome.setOnClickListener {
+            if (webView.visibility == View.VISIBLE && webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                showHome()
+            }
+        }
+        btnHome.setOnLongClickListener {
+            showHome()
+            true
+        }
+
         btnBackHomeFromBlock.setOnClickListener { showHome() }
 
         btnGo.setOnClickListener {
             val raw = etUrl.text.toString().trim()
-            if (raw.isNotEmpty()) {
-                navigateTo(raw)
-            }
+            if (raw.isNotEmpty()) navigateTo(raw)
         }
 
         etUrl.setOnEditorActionListener { _, actionId, _ ->
@@ -235,11 +303,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnParent.setOnClickListener {
-            promptPinThen { openParentSettingsDialog() }
+            promptSettingsPinThen { openParentSettingsDialog() }
         }
     }
 
     private fun navigateTo(input: String) {
+        if (isScreenLocked) {
+            promptUnlockPin()
+            return
+        }
         val formattedUrl = when {
             input.startsWith("http://") || input.startsWith("https://") -> input
             input.contains(".") && !input.contains(" ") -> "https://$input"
@@ -279,30 +351,73 @@ class MainActivity : AppCompatActivity() {
         tvBlockedStats.text = "Pubs et pop-ups bloqués : $blockedCounter"
     }
 
+    private fun triggerScreenTimeLock() {
+        isScreenLocked = true
+        webView.stopLoading()
+        webView.visibility = View.GONE
+        homeContainer.visibility = View.GONE
+        blockedOverlay.visibility = View.VISIBLE
+        tvBlockReason.text = "Temps d'écran écoulé (${config.dailyLimitMinutes} min). Saisissez le PIN de déverrouillage."
+        btnBackHomeFromBlock.text = "Déverrouiller (PIN)"
+        btnBackHomeFromBlock.setOnClickListener { promptUnlockPin() }
+    }
+
+    private fun promptUnlockPin() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "PIN de déverrouillage"
+            setPadding(40, 30, 40, 30)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Déverrouiller l'écran")
+            .setMessage("Entrez le code PIN de déverrouillage (ou ajouter +10 min) :")
+            .setView(input)
+            .setPositiveButton("Déverrouiller (+10 min)") { _, _ ->
+                if (input.text.toString() == config.unlockPin) {
+                    isScreenLocked = false
+                    config = config.copy(dailyLimitMinutes = config.dailyLimitMinutes + 10)
+                    settingsManager.saveConfig(config)
+                    btnBackHomeFromBlock.text = "Retour à l'accueil"
+                    btnBackHomeFromBlock.setOnClickListener { showHome() }
+                    showHome()
+                } else {
+                    Toast.makeText(this, "PIN de déverrouillage incorrect", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
     private fun refreshUiFromConfig() {
         val ageText = HaloConfig.AGE_LABELS.getOrElse(config.ageGroupIndex) { "9 – 11 ans" }.substringBefore(" (")
-        tvShieldStatus.text = if (config.protectionEnabled) {
-            "Bouclier actif • $ageText"
+        val timeInfo = if (config.screenTimeEnabled) {
+            " • ${config.usedScreenMinutes}/${config.dailyLimitMinutes}m"
         } else {
-            "Protection en pause"
+            ""
+        }
+        tvShieldStatus.text = if (config.protectionEnabled) {
+            "Bouclier actif • $ageText$timeInfo"
+        } else {
+            "Protection en pause$timeInfo"
         }
         urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
         shortcutAdapter.updateItems(config.shortcuts)
     }
 
-    private fun promptPinThen(onSuccess: () -> Unit) {
+    private fun promptSettingsPinThen(onSuccess: () -> Unit) {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            hint = "Code PIN (défaut : 1234)"
+            hint = "PIN Paramètres (défaut : 1234)"
             setPadding(40, 30, 40, 30)
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Accès Parent sécurisé")
-            .setMessage("Entrez votre code PIN parental :")
+            .setTitle("Paramètres Parents")
+            .setMessage("Entrez le code PIN des paramètres :")
             .setView(input)
             .setPositiveButton("Valider") { _, _ ->
-                if (input.text.toString() == config.pin) {
+                if (input.text.toString() == config.settingsPin) {
                     onSuccess()
                 } else {
                     Toast.makeText(this, "Code PIN incorrect", Toast.LENGTH_SHORT).show()
@@ -352,7 +467,27 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        etKeywords.setText(config.keywords.joinToString(", "))
+        val editableKeywords = config.keywords.toMutableList()
+        etKeywords.setText(editableKeywords.joinToString(", "))
+
+        // Recherche rapide dans les mots-clés pour supprimer facilement sans tout faire défiler
+        val searchInput = view.findViewById<EditText?>(resources.getIdentifier("etSearchKeyword", "id", packageName))
+        searchInput?.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString()?.trim()?.lowercase().orEmpty()
+                if (query.isEmpty()) return
+                val matches = editableKeywords.filter { it.lowercase().contains(query) }
+                if (matches.isNotEmpty()) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Trouvés : ${matches.take(5).joinToString(", ")}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
 
         val currentShortcuts = config.shortcuts.toMutableList()
         btnAddShortcut.setOnClickListener {
@@ -389,6 +524,7 @@ class MainActivity : AppCompatActivity() {
                     if (pasted.isNotEmpty()) {
                         config = settingsManager.parseJson(pasted)
                         settingsManager.saveConfig(config)
+                        applyThemeAndLocale(config.themeMode, config.languageCode)
                         refreshUiFromConfig()
                         Toast.makeText(this, "Réglages restaurés !", Toast.LENGTH_SHORT).show()
                     }
@@ -407,10 +543,16 @@ class MainActivity : AppCompatActivity() {
                     .distinct()
 
                 val newPinText = etNewPin.text.toString().trim()
-                val updatedPin = if (newPinText.length >= 4) newPinText else config.pin
+                val updatedSettingsPin = if (newPinText.length >= 4) newPinText else config.settingsPin
+                val updatedUnlockPin = if (newPinText.length >= 4 && config.unlockPin == config.settingsPin) {
+                    newPinText
+                } else {
+                    config.unlockPin
+                }
 
                 config = config.copy(
-                    pin = updatedPin,
+                    settingsPin = updatedSettingsPin,
+                    unlockPin = updatedUnlockPin,
                     ageGroupIndex = spinnerAge.selectedItemPosition,
                     protectionEnabled = swProtection.isChecked,
                     blockAds = swAds.isChecked,
