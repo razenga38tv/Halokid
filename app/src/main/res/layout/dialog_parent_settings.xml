@@ -14,97 +14,190 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Espace Parent HaloKids"
+            android:text="@string/parent_settings_title"
             android:textColor="@color/text_primary"
             android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- SECTION 1 : PROTECTION & FILTRAGE -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/section_protection"
+            android:textColor="@color/teal_light"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swProtectionEnabled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Protection globale activée"
+            android:layout_marginTop="6dp"
+            android:checked="true"
+            android:text="@string/sw_protection_enabled"
             android:textColor="@color/text_primary" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swBlockAds"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Bloquer les publicités et traceurs"
+            android:checked="true"
+            android:text="@string/sw_block_ads"
             android:textColor="@color/text_primary" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swBlockPopups"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Bloquer les pop-ups et redirections externes"
+            android:checked="true"
+            android:text="@string/sw_block_popups"
             android:textColor="@color/text_primary" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swBlurInsteadOfHide"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Flouter les vidéos/cartes hors âge (sinon masquer)"
+            android:checked="true"
+            android:text="@string/sw_blur_instead_hide"
             android:textColor="@color/text_primary" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swWhitelistOnly"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Autoriser uniquement les sites favoris"
+            android:text="@string/sw_whitelist_only"
             android:textColor="@color/text_primary" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swShowUrlBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Afficher la barre d'adresse à l'enfant"
+            android:checked="true"
+            android:text="@string/sw_show_url_bar"
             android:textColor="@color/text_primary" />
+
+        <!-- SECTION 2 : AGE & MOTS-CLES -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/section_age_keywords"
+            android:textColor="@color/teal_light"
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Tranche d'âge autorisée :"
-            android:textColor="@color/teal_light"
-            android:textStyle="bold" />
+            android:layout_marginTop="8dp"
+            android:text="@string/label_age_group"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
 
         <Spinner
             android:id="@+id/spinnerAge"
             android:layout_width="match_parent"
             android:layout_height="44dp"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:background="@drawable/bg_url_input"
             android:padding="8dp" />
+
+        <EditText
+            android:id="@+id/etSearchKeyword"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_url_input"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="13sp"
+            android:singleLine="true"
+            android:hint="@string/hint_search_keyword" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Mots-clés bloqués (séparés par des virgules) :"
-            android:textColor="@color/teal_light"
-            android:textStyle="bold" />
+            android:layout_marginTop="10dp"
+            android:text="@string/label_keywords"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
 
         <EditText
             android:id="@+id/etKeywords"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:minLines="3"
             android:gravity="top|start"
             android:background="@drawable/bg_url_input"
             android:padding="10dp"
             android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
             android:textSize="13sp"
-            android:hint="horreur, gore, ecchi, 16+, 18+..." />
+            android:hint="@string/hint_keywords" />
 
+        <!-- SECTION 3 : TEMPS D'ECRAN -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Ajouter un raccourci favori :"
+            android:layout_marginTop="18dp"
+            android:text="@string/section_screen_time"
             android:textColor="@color/teal_light"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swScreenTimeEnabled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/sw_screen_time_enabled"
+            android:textColor="@color/text_primary" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="6dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/label_hours"
+                android:textColor="@color/text_primary"
+                android:layout_marginEnd="6dp" />
+
+            <NumberPicker
+                android:id="@+id/npScreenHours"
+                android:layout_width="wrap_content"
+                android:layout_height="100dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/label_minutes"
+                android:textColor="@color/text_primary"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="6dp" />
+
+            <NumberPicker
+                android:id="@+id/npScreenMinutes"
+                android:layout_width="wrap_content"
+                android:layout_height="100dp" />
+        </LinearLayout>
+
+        <!-- SECTION 4 : FAVORIS -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/section_shortcuts"
+            android:textColor="@color/teal_light"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <EditText
@@ -116,7 +209,8 @@
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:textColor="@color/text_primary"
-            android:hint="Nom (ex: DessinAnime)" />
+            android:textColorHint="@color/text_secondary"
+            android:hint="@string/hint_shortcut_name" />
 
         <EditText
             android:id="@+id/etNewShortcutUrl"
@@ -127,24 +221,27 @@
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
             android:inputType="textUri"
-            android:hint="Lien (ex: https://dessinanime.cc/)" />
+            android:hint="@string/hint_shortcut_url" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAddShortcut"
             android:layout_width="match_parent"
             android:layout_height="42dp"
             android:layout_marginTop="6dp"
-            android:text="+ Ajouter ce favori"
+            android:text="@string/btn_add_shortcut"
             app:backgroundTint="@color/card_dark"
             android:textColor="@color/text_primary" />
 
+        <!-- SECTION 5 : DEUX CODES PIN -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Changer le code PIN (laisser vide pour garder l'actuel) :"
+            android:layout_marginTop="18dp"
+            android:text="@string/section_pins"
             android:textColor="@color/teal_light"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <EditText
@@ -158,7 +255,48 @@
             android:inputType="numberPassword"
             android:maxLength="6"
             android:textColor="@color/text_primary"
-            android:hint="Nouveau code PIN (ex: 1234)" />
+            android:textColorHint="@color/text_secondary"
+            android:hint="@string/hint_new_settings_pin" />
+
+        <EditText
+            android:id="@+id/etUnlockPin"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_url_input"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:inputType="numberPassword"
+            android:maxLength="6"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:hint="@string/hint_new_unlock_pin" />
+
+        <!-- SECTION 6 : THEME, LANGUE & SAUVEGARDE -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/section_appearance_language"
+            android:textColor="@color/teal_light"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/spinnerTheme"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_url_input"
+            android:padding="8dp" />
+
+        <Spinner
+            android:id="@+id/spinnerLanguage"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_url_input"
+            android:padding="8dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -172,7 +310,7 @@
                 android:layout_height="42dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
-                android:text="Copier sauvegarde"
+                android:text="@string/btn_export_backup"
                 android:textSize="12sp"
                 app:backgroundTint="@color/card_dark"
                 android:textColor="@color/text_primary" />
@@ -183,7 +321,7 @@
                 android:layout_height="42dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
-                android:text="Restaurer"
+                android:text="@string/btn_import_backup"
                 android:textSize="12sp"
                 app:backgroundTint="@color/card_dark"
                 android:textColor="@color/text_primary" />
