@@ -6,7 +6,7 @@
     android:orientation="vertical"
     android:background="@color/bg_dark">
 
-    <!-- Top Responsive Navigation Bar (2 rows so URL bar is always wide and readable) -->
+    <!-- Top Responsive Navigation Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -15,7 +15,7 @@
         android:padding="10dp"
         android:elevation="4dp">
 
-        <!-- Row 1: Home, Shield Status Badge, Parent PIN Button -->
+        <!-- Row 1: Home, Shield Status Badge, Compact Settings Gear Button -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -49,16 +49,19 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnParent"
-                android:layout_width="wrap_content"
+                android:layout_width="44dp"
                 android:layout_height="40dp"
-                android:text="Parent (PIN)"
-                android:textSize="13sp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:padding="0dp"
+                android:text="⚙"
+                android:textSize="17sp"
                 android:textColor="@color/text_primary"
                 app:backgroundTint="@color/coral_accent"
                 app:cornerRadius="10dp" />
         </LinearLayout>
 
-        <!-- Row 2: Full-Width URL / Search Bar + Go Button -->
+        <!-- Row 2: Full-Width URL / Search Bar + Compact Magnifying Glass Button -->
         <LinearLayout
             android:id="@+id/urlBarContainer"
             android:layout_width="match_parent"
@@ -73,7 +76,7 @@
                 android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_url_input"
-                android:hint="Entrer un lien (ex: https://dessinanime.cc/)"
+                android:hint="Rechercher ou entrer un lien..."
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_secondary"
                 android:textSize="14sp"
@@ -85,11 +88,14 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnGo"
-                android:layout_width="wrap_content"
+                android:layout_width="48dp"
                 android:layout_height="44dp"
                 android:layout_marginStart="8dp"
-                android:text="Aller"
-                android:textStyle="bold"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:padding="0dp"
+                android:text="🔍"
+                android:textSize="17sp"
                 android:textColor="#0F172A"
                 app:backgroundTint="@color/teal_light"
                 app:cornerRadius="10dp" />
@@ -106,13 +112,13 @@
             android:progressTint="@color/teal_light" />
     </LinearLayout>
 
-    <!-- Main Content Area: Either Kid Home Shortcuts or Real Filtered WebView -->
+    <!-- Main Content Area -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- Kid Home Screen (Shortcuts Grid) -->
+        <!-- Kid Home Screen -->
         <LinearLayout
             android:id="@+id/homeContainer"
             android:layout_width="match_parent"
