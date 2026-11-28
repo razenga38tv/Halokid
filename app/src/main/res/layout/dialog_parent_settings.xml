@@ -12,7 +12,7 @@
         android:orientation="vertical">
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/parent_settings_title"
             android:textColor="@color/text_primary"
@@ -21,7 +21,7 @@
 
         <!-- SECTION 1 : PROTECTION & FILTRAGE -->
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/section_protection"
@@ -79,7 +79,7 @@
 
         <!-- SECTION 2 : AGE & MOTS-CLES -->
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/section_age_keywords"
@@ -88,7 +88,7 @@
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/label_age_group"
@@ -98,7 +98,7 @@
         <Spinner
             android:id="@+id/spinnerAge"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_marginTop="4dp"
             android:background="@drawable/bg_url_input"
             android:padding="8dp" />
@@ -106,11 +106,11 @@
         <EditText
             android:id="@+id/etSearchKeyword"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
+            android:layout_height="44dp"
             android:layout_marginTop="10dp"
             android:background="@drawable/bg_url_input"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
             android:textSize="13sp"
@@ -118,7 +118,7 @@
             android:hint="@string/hint_search_keyword" />
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="@string/label_keywords"
@@ -141,7 +141,7 @@
 
         <!-- SECTION 3 : TEMPS D'ECRAN -->
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/section_screen_time"
@@ -161,38 +161,53 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginTop="6dp">
+            android:gravity="center"
+            android:layout_marginTop="8dp">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="@string/label_hours"
-                android:textColor="@color/text_primary"
-                android:layout_marginEnd="6dp" />
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
 
-            <NumberPicker
-                android:id="@+id/npScreenHours"
-                android:layout_width="wrap_content"
-                android:layout_height="100dp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_hours"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
 
-            <TextView
-                android:layout_width="wrap_content"
+                <NumberPicker
+                    android:id="@+id/npScreenHours"
+                    android:layout_width="wrap_content"
+                    android:layout_height="110dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="@string/label_minutes"
-                android:textColor="@color/text_primary"
-                android:layout_marginStart="14dp"
-                android:layout_marginEnd="6dp" />
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
 
-            <NumberPicker
-                android:id="@+id/npScreenMinutes"
-                android:layout_width="wrap_content"
-                android:layout_height="100dp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_minutes"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <NumberPicker
+                    android:id="@+id/npScreenMinutes"
+                    android:layout_width="wrap_content"
+                    android:layout_height="110dp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- SECTION 4 : FAVORIS -->
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/section_shortcuts"
@@ -203,40 +218,44 @@
         <EditText
             android:id="@+id/etNewShortcutName"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
+            android:layout_height="44dp"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_url_input"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:singleLine="true"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
+            android:textSize="13sp"
             android:hint="@string/hint_shortcut_name" />
 
         <EditText
             android:id="@+id/etNewShortcutUrl"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
+            android:layout_height="44dp"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_url_input"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:singleLine="true"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
+            android:textSize="13sp"
             android:inputType="textUri"
             android:hint="@string/hint_shortcut_url" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAddShortcut"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
-            android:layout_marginTop="6dp"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
             android:text="@string/btn_add_shortcut"
             app:backgroundTint="@color/card_dark"
             android:textColor="@color/text_primary" />
 
         <!-- SECTION 5 : DEUX CODES PIN -->
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/section_pins"
@@ -247,34 +266,38 @@
         <EditText
             android:id="@+id/etNewPin"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
+            android:layout_height="44dp"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_url_input"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:singleLine="true"
             android:inputType="numberPassword"
             android:maxLength="6"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
+            android:textSize="13sp"
             android:hint="@string/hint_new_settings_pin" />
 
         <EditText
             android:id="@+id/etUnlockPin"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
+            android:layout_height="44dp"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_url_input"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:singleLine="true"
             android:inputType="numberPassword"
             android:maxLength="6"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
+            android:textSize="13sp"
             android:hint="@string/hint_new_unlock_pin" />
 
         <!-- SECTION 6 : THEME, LANGUE & SAUVEGARDE -->
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/section_appearance_language"
@@ -285,7 +308,7 @@
         <Spinner
             android:id="@+id/spinnerTheme"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_url_input"
             android:padding="8dp" />
@@ -293,7 +316,7 @@
         <Spinner
             android:id="@+id/spinnerLanguage"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_url_input"
             android:padding="8dp" />
@@ -307,22 +330,32 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnExportBackup"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
                 android:text="@string/btn_export_backup"
                 android:textSize="12sp"
+                android:maxLines="2"
+                android:gravity="center"
                 app:backgroundTint="@color/card_dark"
                 android:textColor="@color/text_primary" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnImportBackup"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
                 android:text="@string/btn_import_backup"
                 android:textSize="12sp"
+                android:maxLines="2"
+                android:gravity="center"
                 app:backgroundTint="@color/card_dark"
                 android:textColor="@color/text_primary" />
         </LinearLayout>
