@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dark Slate Background -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Outer Ring -->
+    <path
+        android:strokeColor="#7DD3FC"
+        android:strokeWidth="3"
+        android:fillColor="#00000000"
+        android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z" />
+    <!-- 4-Point Compass Star -->
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M54,10 L62,46 L98,54 L62,62 L54,98 L46,62 L10,54 L46,46 Z" />
+    <!-- Diagonal Secondary Rays -->
+    <path
+        android:fillColor="#7DD3FC"
+        android:pathData="M28,28 L49,47 L54,54 L47,49 Z M80,28 L61,49 L54,54 L59,47 Z M80,80 L59,61 L54,54 L61,59 Z M28,80 L47,59 L54,54 L49,61 Z" />
+    <!-- Center Rounded Shield -->
+    <path
+        android:fillColor="#14B8A6"
+        android:pathData="M54,34 L69,40 L69,53 C69,63 62,70 54,74 C46,70 39,63 39,53 L39,40 Z" />
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M54,37 L66,42 L66,53 C66,61 60,67 54,70 C48,67 42,61 42,53 L42,42 Z" />
+</vector>

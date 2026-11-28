@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/surface_dark"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Espace Parent HaloKids"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- Protection Master Switch -->
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swProtectionEnabled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Protection globale activée"
+            android:textColor="@color/text_primary" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swBlockAds"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Bloquer les publicités et traceurs"
+            android:textColor="@color/text_primary" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swBlockPopups"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Bloquer les pop-ups et redirections externes"
+            android:textColor="@color/text_primary" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swBlurInsteadOfHide"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Flouter les vidéos/cartes hors âge (sinon masquer)"
+            android:textColor="@color/text_primary" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swWhitelistOnly"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Autoriser uniquement les sites favoris"
+            android:textColor="@color/text_primary" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swShowUrlBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Afficher la barre d'adresse à l'enfant"
+            android:textColor="@color/text_primary" />
+
+        <!-- Age Selector -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Tranche d'âge autorisée :"
+            android:textColor="@color/teal_light"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/spinnerAge"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_url_input"
+            android:padding="8dp" />
+
+        <!-- Keywords Section -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Mots-clés bloqués (séparés par des virgules) :"
+            android:textColor="@color/teal_light"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/etKeywords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:minLines="3"
+            android:gravity="top|start"
+            android:background="@drawable/bg_url_input"
+            android:padding="10dp"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:hint="horreur, gore, ecchi, 16+, 18+..." />
+
+        <!-- Add Shortcut Section -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Ajouter un raccourci favori :"
+            android:textColor="@color/teal_light"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/etNewShortcutName"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_url_input"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textColor="@color/text_primary"
+            android:hint="Nom (ex: DessinAnime)" />
+
+        <EditText
+            android:id="@+id/etNewShortcutUrl"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_url_input"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textColor="@color/text_primary"
+            android:inputType="textUri"
+            android:hint="Lien (ex: https://dessinanime.cc/)" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAddShortcut"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="6dp"
+            android:text="+ Ajouter ce favori"
+            app:backgroundTint="@color/card_dark"
+            android:textColor="@color/text_primary" />
+
+        <!-- Change PIN -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Changer le code PIN (laisser vide pour garder l'actuel) :"
+            android:textColor="@color/teal_light"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/etNewPin"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_url_input"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:inputType="numberPassword"
+            android:maxLength="6"
+            android:textColor="@color/text_primary"
+            android:hint="Nouveau code PIN (ex: 1234)" />
+
+        <!-- Backup / Restore JSON -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="14dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExportBackup"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="Copier sauvegarde"
+                android:textSize="12sp"
+                app:backgroundTint="@color/card_dark"
+                android:textColor="@color/text_primary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnImportBackup"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="Restaurer"
+                android:textSize="12sp"
+                app:backgroundTint="@color/card_dark"
+                android:textColor="@color/text_primary" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>
