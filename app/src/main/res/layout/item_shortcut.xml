@@ -10,10 +10,10 @@
 
     <TextView
         android:id="@+id/tvShortcutBadge"
-        android:layout_width="54dp"
-        android:layout_height="54dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:gravity="center"
-        android:text="DA"
+        android:text="TV"
         android:textColor="#0F172A"
         android:textSize="18sp"
         android:textStyle="bold"
