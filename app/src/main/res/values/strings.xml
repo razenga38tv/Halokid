@@ -16,16 +16,16 @@
     <string name="sw_show_url_bar">Afficher la barre d\'adresse</string>
     <string name="sw_screen_time_enabled">Activer la limite de temps d\'écran</string>
     <string name="label_age_group">Tranche d\'âge autorisée :</string>
-    <string name="label_hours">Heures :</string>
-    <string name="label_minutes">Minutes :</string>
+    <string name="label_hours">Heures</string>
+    <string name="label_minutes">Minutes</string>
     <string name="label_keywords">Mots-clés bloqués (séparés par des virgules) :</string>
-    <string name="hint_search_keyword">Rechercher un mot-clé à vérifier ou supprimer...</string>
-    <string name="hint_keywords">horreur, gore, dragon ball, 16+, 18+...</string>
+    <string name="hint_search_keyword">Rechercher un mot-clé...</string>
+    <string name="hint_keywords">horreur, gore, dragon ball, 16+...</string>
     <string name="hint_shortcut_name">Nom (ex: DessinAnime)</string>
     <string name="hint_shortcut_url">Lien (ex: https://dessinanime.cc/)</string>
     <string name="btn_add_shortcut">+ Ajouter ce favori</string>
-    <string name="hint_new_settings_pin">Nouveau PIN Paramètres (optionnel)</string>
-    <string name="hint_new_unlock_pin">Nouveau PIN Déverrouillage écran (optionnel)</string>
+    <string name="hint_new_settings_pin">PIN Paramètres (optionnel)</string>
+    <string name="hint_new_unlock_pin">PIN Déverrouillage (optionnel)</string>
     <string name="btn_export_backup">Copier sauvegarde</string>
     <string name="btn_import_backup">Restaurer</string>
 </resources>
