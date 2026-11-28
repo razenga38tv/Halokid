@@ -1,4 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HaloKids</string>
+    <string name="parent_settings_title">Espace Parent HaloKids</string>
+    <string name="section_protection">Sécurité et filtrage</string>
+    <string name="section_age_keywords">Âge et mots-clés bloqués</string>
+    <string name="section_screen_time">Temps d\'écran et verrouillage</string>
+    <string name="section_shortcuts">Sites favoris</string>
+    <string name="section_pins">Deux codes PIN (Réglages et Déverrouillage)</string>
+    <string name="section_appearance_language">Thème, langue et sauvegarde</string>
+    <string name="sw_protection_enabled">Protection globale activée</string>
+    <string name="sw_block_ads">Bloquer les publicités et traceurs</string>
+    <string name="sw_block_popups">Bloquer les pop-ups et redirections</string>
+    <string name="sw_blur_instead_hide">Flouter le contenu hors âge (sinon masquer)</string>
+    <string name="sw_whitelist_only">Autoriser uniquement les sites favoris</string>
+    <string name="sw_show_url_bar">Afficher la barre d\'adresse</string>
+    <string name="sw_screen_time_enabled">Activer la limite de temps d\'écran</string>
+    <string name="label_age_group">Tranche d\'âge autorisée :</string>
+    <string name="label_hours">Heures :</string>
+    <string name="label_minutes">Minutes :</string>
+    <string name="label_keywords">Mots-clés bloqués (séparés par des virgules) :</string>
+    <string name="hint_search_keyword">Rechercher un mot-clé à vérifier ou supprimer...</string>
+    <string name="hint_keywords">horreur, gore, dragon ball, 16+, 18+...</string>
+    <string name="hint_shortcut_name">Nom (ex: DessinAnime)</string>
+    <string name="hint_shortcut_url">Lien (ex: https://dessinanime.cc/)</string>
+    <string name="btn_add_shortcut">+ Ajouter ce favori</string>
+    <string name="hint_new_settings_pin">Nouveau PIN Paramètres (optionnel)</string>
+    <string name="hint_new_unlock_pin">Nouveau PIN Déverrouillage écran (optionnel)</string>
+    <string name="btn_export_backup">Copier sauvegarde</string>
+    <string name="btn_import_backup">Restaurer</string>
 </resources>
