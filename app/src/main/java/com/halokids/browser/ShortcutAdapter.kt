@@ -25,8 +25,13 @@ class ShortcutAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = items[position]
         holder.tvTitle.text = item.name
-        val initials = item.name.take(2).uppercase()
-        holder.tvBadge.text = if (initials.isNotEmpty()) initials else "HK"
+        val lowerName = item.name.lowercase()
+        val label = when {
+            item.iconType == "cartoon" || lowerName.contains("dessin") || lowerName.contains("anime") || lowerName.contains("kids") -> "TV"
+            item.iconType == "school" || lowerName.contains("lumni") || lowerName.contains("vikidia") || lowerName.contains("ecole") -> "ED"
+            else -> item.name.take(2).uppercase().ifEmpty { "HK" }
+        }
+        holder.tvBadge.text = label
         holder.itemView.setOnClickListener { onClick(item) }
         holder.itemView.setOnLongClickListener {
             onLongClick(position, item)
