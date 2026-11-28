@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/surface_dark"
@@ -18,7 +19,6 @@
             android:textSize="20sp"
             android:textStyle="bold" />
 
-        <!-- Protection Master Switch -->
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swProtectionEnabled"
             android:layout_width="match_parent"
@@ -62,7 +62,6 @@
             android:text="Afficher la barre d'adresse à l'enfant"
             android:textColor="@color/text_primary" />
 
-        <!-- Age Selector -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -79,7 +78,6 @@
             android:background="@drawable/bg_url_input"
             android:padding="8dp" />
 
-        <!-- Keywords Section -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -101,7 +99,6 @@
             android:textSize="13sp"
             android:hint="horreur, gore, ecchi, 16+, 18+..." />
 
-        <!-- Add Shortcut Section -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -142,7 +139,6 @@
             app:backgroundTint="@color/card_dark"
             android:textColor="@color/text_primary" />
 
-        <!-- Change PIN -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -164,7 +160,6 @@
             android:textColor="@color/text_primary"
             android:hint="Nouveau code PIN (ex: 1234)" />
 
-        <!-- Backup / Restore JSON -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
