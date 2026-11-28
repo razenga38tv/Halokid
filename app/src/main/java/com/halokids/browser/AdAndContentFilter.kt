@@ -127,4 +127,77 @@ object AdAndContentFilter {
                         'ins.adsbygoogle'
                     ];
                     adSelectors.forEach(sel => {
-                        document.querySelectorAll(sel).forEach(el
+                        document.querySelectorAll(sel).forEach(el => {
+                            el.style.setProperty('display', 'none', 'important');
+                            el.style.setProperty('pointer-events', 'none', 'important');
+                        });
+                    });
+
+                    document.querySelectorAll('div, a, section').forEach(el => {
+                        const style = window.getComputedStyle(el);
+                        const z = parseInt(style.zIndex || '0', 10);
+                        const opacity = parseFloat(style.opacity || '1');
+                        const rect = el.getBoundingClientRect();
+                        if ((style.position === 'fixed' || style.position === 'absolute') && z >= 999) {
+                            if (opacity < 0.25 || (rect.width > window.innerWidth * 0.8 && rect.height > window.innerHeight * 0.5 && !(el.querySelector('video')))) {
+                                if (!el.dataset.haloOverlayCleaned) {
+                                    el.dataset.haloOverlayCleaned = '1';
+                                    el.style.setProperty('display', 'none', 'important');
+                                }
+                            }
+                        }
+                    });
+                }
+
+                function matchesKeyword(rawStr, compactStr) {
+                    for (let i = 0; i < keywords.length; i++) {
+                        const kw = keywords[i];
+                        if (kw && rawStr.includes(kw)) return kw;
+                    }
+                    for (let j = 0; j < normKeywords.length; j++) {
+                        const nkw = normKeywords[j];
+                        if (nkw && compactStr.includes(nkw)) return nkw;
+                    }
+                    return null;
+                }
+
+                function filterAgeContent() {
+                    if ((!keywords || keywords.length === 0) && (!normKeywords || normKeywords.length === 0)) return;
+
+                    const cards = document.querySelectorAll('a, article, div[class*="card"], div[class*="item"], div[class*="movie"], div[class*="anime"], li');
+                    cards.forEach(el => {
+                        if (el.dataset.haloChecked === '1') return;
+                        const text = (el.innerText || '').toLowerCase();
+                        const aria = (el.getAttribute('title') || el.getAttribute('aria-label') || '').toLowerCase();
+                        const combined = text + ' ' + aria;
+
+                        if (combined.trim().length > 0 && combined.length < 400) {
+                            const hit = matchesKeyword(combined, compactText(combined));
+                            if (hit) {
+                                el.dataset.haloChecked = '1';
+                                if (blurMode) {
+                                    el.style.setProperty('filter', 'blur(14px)', 'important');
+                                    el.style.setProperty('pointer-events', 'none', 'important');
+                                    el.style.setProperty('opacity', '0.45', 'important');
+                                } else {
+                                    el.style.setProperty('display', 'none', 'important');
+                                }
+                            }
+                        }
+                    });
+                }
+
+                function runAll() {
+                    hideAdElements();
+                    filterAgeContent();
+                }
+
+                runAll();
+                const observer = new MutationObserver(() => runAll());
+                if (document.body) {
+                    observer.observe(document.body, { childList: true, subtree: true });
+                }
+            })();
+        """.trimIndent()
+    }
+}
