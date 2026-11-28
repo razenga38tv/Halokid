@@ -26,7 +26,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.io.ByteArrayInputStream
-import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -58,6 +57,7 @@ class MainActivity : AppCompatActivity() {
             if (config.screenTimeEnabled && !isScreenLocked) {
                 config = config.copy(usedScreenMinutes = config.usedScreenMinutes + 1)
                 settingsManager.saveConfig(config)
+                refreshUiFromConfig()
                 if (config.usedScreenMinutes >= config.dailyLimitMinutes) {
                     triggerScreenTimeLock()
                 }
@@ -357,8 +357,8 @@ class MainActivity : AppCompatActivity() {
         webView.visibility = View.GONE
         homeContainer.visibility = View.GONE
         blockedOverlay.visibility = View.VISIBLE
-        tvBlockReason.text = "Temps d'écran écoulé (${config.dailyLimitMinutes} min). Saisissez le PIN de déverrouillage."
-        btnBackHomeFromBlock.text = "Déverrouiller (PIN)"
+        tvBlockReason.text = "Temps d'écran écoulé (${config.dailyLimitMinutes} min)."
+        btnBackHomeFromBlock.text = "Déverrouiller (+10 min)"
         btnBackHomeFromBlock.setOnClickListener { promptUnlockPin() }
     }
 
@@ -371,15 +371,16 @@ class MainActivity : AppCompatActivity() {
 
         AlertDialog.Builder(this)
             .setTitle("Déverrouiller l'écran")
-            .setMessage("Entrez le code PIN de déverrouillage (ou ajouter +10 min) :")
+            .setMessage("Entrez le code PIN de déverrouillage :")
             .setView(input)
-            .setPositiveButton("Déverrouiller (+10 min)") { _, _ ->
+            .setPositiveButton("Valider (+10 min)") { _, _ ->
                 if (input.text.toString() == config.unlockPin) {
                     isScreenLocked = false
                     config = config.copy(dailyLimitMinutes = config.dailyLimitMinutes + 10)
                     settingsManager.saveConfig(config)
                     btnBackHomeFromBlock.text = "Retour à l'accueil"
                     btnBackHomeFromBlock.setOnClickListener { showHome() }
+                    refreshUiFromConfig()
                     showHome()
                 } else {
                     Toast.makeText(this, "PIN de déverrouillage incorrect", Toast.LENGTH_SHORT).show()
@@ -437,11 +438,18 @@ class MainActivity : AppCompatActivity() {
         val swWhitelist = view.findViewById<SwitchMaterial>(R.id.swWhitelistOnly)
         val swUrlBar = view.findViewById<SwitchMaterial>(R.id.swShowUrlBar)
         val spinnerAge = view.findViewById<Spinner>(R.id.spinnerAge)
+        val etSearchKeyword = view.findViewById<EditText>(R.id.etSearchKeyword)
         val etKeywords = view.findViewById<EditText>(R.id.etKeywords)
+        val swScreenTimeEnabled = view.findViewById<SwitchMaterial>(R.id.swScreenTimeEnabled)
+        val npScreenHours = view.findViewById<NumberPicker>(R.id.npScreenHours)
+        val npScreenMinutes = view.findViewById<NumberPicker>(R.id.npScreenMinutes)
         val etNewShortcutName = view.findViewById<EditText>(R.id.etNewShortcutName)
         val etNewShortcutUrl = view.findViewById<EditText>(R.id.etNewShortcutUrl)
         val btnAddShortcut = view.findViewById<Button>(R.id.btnAddShortcut)
         val etNewPin = view.findViewById<EditText>(R.id.etNewPin)
+        val etUnlockPin = view.findViewById<EditText>(R.id.etUnlockPin)
+        val spinnerTheme = view.findViewById<Spinner>(R.id.spinnerTheme)
+        val spinnerLanguage = view.findViewById<Spinner>(R.id.spinnerLanguage)
         val btnExport = view.findViewById<Button>(R.id.btnExportBackup)
         val btnImport = view.findViewById<Button>(R.id.btnImportBackup)
 
@@ -451,9 +459,21 @@ class MainActivity : AppCompatActivity() {
         swBlur.isChecked = config.blurInsteadOfHide
         swWhitelist.isChecked = config.whitelistOnly
         swUrlBar.isChecked = config.showUrlBar
+        swScreenTimeEnabled.isChecked = config.screenTimeEnabled
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, HaloConfig.AGE_LABELS)
-        spinnerAge.adapter = adapter
+        // Configuration claire des heures (0..12) et minutes (0..59)
+        npScreenHours.minValue = 0
+        npScreenHours.maxValue = 12
+        npScreenHours.wrapSelectorWheel = false
+        npScreenHours.value = (config.dailyLimitMinutes / 60).coerceIn(0, 12)
+
+        npScreenMinutes.minValue = 0
+        npScreenMinutes.maxValue = 59
+        npScreenMinutes.wrapSelectorWheel = true
+        npScreenMinutes.value = (config.dailyLimitMinutes % 60).coerceIn(0, 59)
+
+        val ageAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, HaloConfig.AGE_LABELS)
+        spinnerAge.adapter = ageAdapter
         spinnerAge.setSelection(config.ageGroupIndex)
 
         var lastSelectedAge = config.ageGroupIndex
@@ -467,17 +487,15 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        val editableKeywords = config.keywords.toMutableList()
-        etKeywords.setText(editableKeywords.joinToString(", "))
+        etKeywords.setText(config.keywords.joinToString(", "))
 
-        // Recherche rapide dans les mots-clés pour supprimer facilement sans tout faire défiler
-        val searchInput = view.findViewById<EditText?>(resources.getIdentifier("etSearchKeyword", "id", packageName))
-        searchInput?.addTextChangedListener(object : TextWatcher {
+        etSearchKeyword.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 val query = s?.toString()?.trim()?.lowercase().orEmpty()
                 if (query.isEmpty()) return
-                val matches = editableKeywords.filter { it.lowercase().contains(query) }
+                val allKws = etKeywords.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                val matches = allKws.filter { it.lowercase().contains(query) }
                 if (matches.isNotEmpty()) {
                     Toast.makeText(
                         this@MainActivity,
@@ -488,6 +506,16 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
+
+        val themeKeys = listOf("dark", "light", "system")
+        val themeLabels = listOf("Thème : Sombre", "Thème : Clair", "Thème : Système")
+        spinnerTheme.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, themeLabels)
+        spinnerTheme.setSelection(themeKeys.indexOf(config.themeMode).coerceAtLeast(0))
+
+        val langKeys = HaloConfig.SUPPORTED_LANGUAGES.map { it.first }
+        val langLabels = HaloConfig.SUPPORTED_LANGUAGES.map { "Langue : ${it.second}" }
+        spinnerLanguage.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, langLabels)
+        spinnerLanguage.setSelection(langKeys.indexOf(config.languageCode).coerceAtLeast(0))
 
         val currentShortcuts = config.shortcuts.toMutableList()
         btnAddShortcut.setOnClickListener {
@@ -500,7 +528,7 @@ class MainActivity : AppCompatActivity() {
                 currentShortcuts.add(ShortcutItem(name, url))
                 etNewShortcutName.setText("")
                 etNewShortcutUrl.setText("")
-                Toast.makeText(this, "Favori « $name » ajouté (pensez à enregistrer)", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Favori « $name » ajouté", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -508,12 +536,12 @@ class MainActivity : AppCompatActivity() {
             val json = settingsManager.toJsonString(config)
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("HaloKids Backup", json))
-            Toast.makeText(this, "Sauvegarde copiée dans le presse-papiers !", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Sauvegarde copiée !", Toast.LENGTH_LONG).show()
         }
 
         btnImport.setOnClickListener {
             val importInput = EditText(this).apply {
-                hint = "Collez ici votre sauvegarde JSON"
+                hint = "Collez votre sauvegarde JSON"
                 minLines = 3
             }
             AlertDialog.Builder(this)
@@ -542,13 +570,17 @@ class MainActivity : AppCompatActivity() {
                     .filter { it.isNotEmpty() }
                     .distinct()
 
-                val newPinText = etNewPin.text.toString().trim()
-                val updatedSettingsPin = if (newPinText.length >= 4) newPinText else config.settingsPin
-                val updatedUnlockPin = if (newPinText.length >= 4 && config.unlockPin == config.settingsPin) {
-                    newPinText
-                } else {
-                    config.unlockPin
-                }
+                val newSettingsPin = etNewPin.text.toString().trim()
+                val updatedSettingsPin = if (newSettingsPin.length >= 4) newSettingsPin else config.settingsPin
+
+                val newUnlockPin = etUnlockPin.text.toString().trim()
+                val updatedUnlockPin = if (newUnlockPin.length >= 4) newUnlockPin else config.unlockPin
+
+                val totalMinutes = (npScreenHours.value * 60 + npScreenMinutes.value).coerceAtLeast(5)
+                val selectedTheme = themeKeys.getOrElse(spinnerTheme.selectedItemPosition) { "dark" }
+                val selectedLang = langKeys.getOrElse(spinnerLanguage.selectedItemPosition) { "fr" }
+                val languageChanged = selectedLang != config.languageCode
+                val themeChanged = selectedTheme != config.themeMode
 
                 config = config.copy(
                     settingsPin = updatedSettingsPin,
@@ -560,12 +592,20 @@ class MainActivity : AppCompatActivity() {
                     blurInsteadOfHide = swBlur.isChecked,
                     whitelistOnly = swWhitelist.isChecked,
                     showUrlBar = swUrlBar.isChecked,
+                    screenTimeEnabled = swScreenTimeEnabled.isChecked,
+                    dailyLimitMinutes = totalMinutes,
+                    themeMode = selectedTheme,
+                    languageCode = selectedLang,
                     keywords = parsedKeywords,
                     shortcuts = currentShortcuts
                 )
                 settingsManager.saveConfig(config)
                 refreshUiFromConfig()
-                if (webView.visibility == View.VISIBLE) {
+
+                if (languageChanged || themeChanged) {
+                    applyThemeAndLocale(config.themeMode, config.languageCode)
+                    recreate()
+                } else if (webView.visibility == View.VISIBLE) {
                     webView.reload()
                 }
                 Toast.makeText(this, "Paramètres HaloKids enregistrés", Toast.LENGTH_SHORT).show()
