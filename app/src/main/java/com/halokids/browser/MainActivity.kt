@@ -428,8 +428,22 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun bindCollapsible(header: View, body: View, initiallyExpanded: Boolean = true) {
+        body.visibility = if (initiallyExpanded) View.VISIBLE else View.GONE
+        header.setOnClickListener {
+            body.visibility = if (body.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+    }
+
     private fun openParentSettingsDialog() {
         val view = layoutInflater.inflate(R.layout.dialog_parent_settings, null)
+
+        bindCollapsible(view.findViewById(R.id.headerProtection), view.findViewById(R.id.bodyProtection), true)
+        bindCollapsible(view.findViewById(R.id.headerAgeKeywords), view.findViewById(R.id.bodyAgeKeywords), true)
+        bindCollapsible(view.findViewById(R.id.headerScreenTime), view.findViewById(R.id.bodyScreenTime), true)
+        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), false)
+        bindCollapsible(view.findViewById(R.id.headerPins), view.findViewById(R.id.bodyPins), false)
+        bindCollapsible(view.findViewById(R.id.headerAppearance), view.findViewById(R.id.bodyAppearance), false)
 
         val swProtection = view.findViewById<SwitchMaterial>(R.id.swProtectionEnabled)
         val swAds = view.findViewById<SwitchMaterial>(R.id.swBlockAds)
@@ -439,6 +453,8 @@ class MainActivity : AppCompatActivity() {
         val swUrlBar = view.findViewById<SwitchMaterial>(R.id.swShowUrlBar)
         val spinnerAge = view.findViewById<Spinner>(R.id.spinnerAge)
         val etSearchKeyword = view.findViewById<EditText>(R.id.etSearchKeyword)
+        val btnDeleteMatchedKeyword = view.findViewById<Button>(R.id.btnDeleteMatchedKeyword)
+        val tvKeywordMatchPreview = view.findViewById<TextView>(R.id.tvKeywordMatchPreview)
         val etKeywords = view.findViewById<EditText>(R.id.etKeywords)
         val swScreenTimeEnabled = view.findViewById<SwitchMaterial>(R.id.swScreenTimeEnabled)
         val npScreenHours = view.findViewById<NumberPicker>(R.id.npScreenHours)
@@ -461,7 +477,6 @@ class MainActivity : AppCompatActivity() {
         swUrlBar.isChecked = config.showUrlBar
         swScreenTimeEnabled.isChecked = config.screenTimeEnabled
 
-        // Configuration claire des heures (0..12) et minutes (0..59)
         npScreenHours.minValue = 0
         npScreenHours.maxValue = 12
         npScreenHours.wrapSelectorWheel = false
@@ -489,23 +504,57 @@ class MainActivity : AppCompatActivity() {
 
         etKeywords.setText(config.keywords.joinToString(", "))
 
+        fun currentKeywordsList(): MutableList<String> {
+            return etKeywords.text.toString()
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toMutableList()
+        }
+
+        fun updateKeywordSearchPreview() {
+            val query = etSearchKeyword.text.toString().trim().lowercase()
+            val list = currentKeywordsList()
+            if (query.isEmpty()) {
+                tvKeywordMatchPreview.text = "Total mots-clés : ${list.size}. Tape un mot pour filtrer."
+                return
+            }
+            val matches = list.filter { it.lowercase().contains(query) }
+            tvKeywordMatchPreview.text = if (matches.isEmpty()) {
+                "Aucun mot trouvé pour « $query »"
+            } else {
+                "Correspondances (${matches.size}) : ${matches.take(8).joinToString(", ")}"
+            }
+        }
+
+        updateKeywordSearchPreview()
+
         etSearchKeyword.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val query = s?.toString()?.trim()?.lowercase().orEmpty()
-                if (query.isEmpty()) return
-                val allKws = etKeywords.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                val matches = allKws.filter { it.lowercase().contains(query) }
-                if (matches.isNotEmpty()) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Trouvés : ${matches.take(5).joinToString(", ")}",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+                updateKeywordSearchPreview()
             }
             override fun afterTextChanged(s: Editable?) {}
         })
+
+        // Suppression directe de toutes les correspondances trouvées par la recherche
+        btnDeleteMatchedKeyword.setOnClickListener {
+            val query = etSearchKeyword.text.toString().trim().lowercase()
+            if (query.isEmpty()) {
+                Toast.makeText(this, "Saisis d'abord un mot dans la recherche", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val list = currentKeywordsList()
+            val removed = list.filter { it.lowercase().contains(query) }
+            if (removed.isEmpty()) {
+                Toast.makeText(this, "Aucun mot-clé correspondant à supprimer", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            list.removeAll { it.lowercase().contains(query) }
+            etKeywords.setText(list.joinToString(", "))
+            updateKeywordSearchPreview()
+            Toast.makeText(this, "Supprimé : ${removed.joinToString(", ")}", Toast.LENGTH_SHORT).show()
+        }
 
         val themeKeys = listOf("dark", "light", "system")
         val themeLabels = listOf("Thème : Sombre", "Thème : Clair", "Thème : Système")
