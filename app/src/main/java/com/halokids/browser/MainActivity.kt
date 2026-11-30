@@ -118,6 +118,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        config = settingsManager.loadConfig()
+        refreshUiFromConfig()
         timerHandler.removeCallbacks(screenTimerRunnable)
         timerHandler.postDelayed(screenTimerRunnable, 60_000L)
     }
@@ -553,13 +555,16 @@ class MainActivity : AppCompatActivity() {
         tvBlockedStats.text = getString(R.string.blocked_stats_format, blockedCounter)
         urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
 
-        if (config.shortcuts.isEmpty()) {
+        val favs = config.shortcuts
+        if (favs.isEmpty()) {
             emptyFavoritesCard.visibility = View.VISIBLE
             rvShortcuts.visibility = View.GONE
         } else {
             emptyFavoritesCard.visibility = View.GONE
             rvShortcuts.visibility = View.VISIBLE
-            shortcutAdapter.updateItems(config.shortcuts)
+            if (::shortcutAdapter.isInitialized) {
+                shortcutAdapter.updateItems(favs)
+            }
         }
     }
 
@@ -598,7 +603,7 @@ class MainActivity : AppCompatActivity() {
         bindCollapsible(view.findViewById(R.id.headerProtection), view.findViewById(R.id.bodyProtection), true)
         bindCollapsible(view.findViewById(R.id.headerAgeKeywords), view.findViewById(R.id.bodyAgeKeywords), true)
         bindCollapsible(view.findViewById(R.id.headerScreenTime), view.findViewById(R.id.bodyScreenTime), true)
-        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), false)
+        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), true)
         bindCollapsible(view.findViewById(R.id.headerPins), view.findViewById(R.id.bodyPins), false)
         bindCollapsible(view.findViewById(R.id.headerAppearance), view.findViewById(R.id.bodyAppearance), false)
 
