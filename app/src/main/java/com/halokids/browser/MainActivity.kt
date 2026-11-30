@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -61,6 +62,9 @@ class MainActivity : AppCompatActivity() {
     private val timerHandler = Handler(Looper.getMainLooper())
     private var isScreenLocked = false
     private var isPageLoading = false
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var fullscreenContainer: FrameLayout? = null
 
     private val screenTimerRunnable = object : Runnable {
         override fun run() {
@@ -89,6 +93,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         bindViews()
+        setupFullscreenContainer()
         setupResponsiveGrid()
         setupWebView()
         setupListeners()
@@ -97,7 +102,9 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (isScreenLocked) {
+                if (customView != null) {
+                    exitVideoFullscreen()
+                } else if (isScreenLocked) {
                     promptUnlockPin()
                 } else if (blockedOverlay.visibility == View.VISIBLE) {
                     if (!config.navigationPaused && !isOutsideCurfew()) {
@@ -126,7 +133,58 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        exitVideoFullscreen()
         timerHandler.removeCallbacks(screenTimerRunnable)
+    }
+
+    private fun setupFullscreenContainer() {
+        val root = window.decorView as? ViewGroup ?: return
+        val container = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        root.addView(container)
+        fullscreenContainer = container
+    }
+
+    private fun enterVideoFullscreen(view: View?, callback: WebChromeClient.CustomViewCallback?) {
+        if (view == null) return
+        if (customView != null) {
+            callback?.onCustomViewHidden()
+            return
+        }
+        customView = view
+        customViewCallback = callback
+        fullscreenContainer?.apply {
+            removeAllViews()
+            addView(
+                view,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            visibility = View.VISIBLE
+            bringToFront()
+        }
+    }
+
+    private fun exitVideoFullscreen() {
+        val currentCustomView = customView
+        val currentCallback = customViewCallback
+        if (currentCustomView == null && currentCallback == null) return
+
+        fullscreenContainer?.apply {
+            removeAllViews()
+            visibility = View.GONE
+        }
+        customView = null
+        customViewCallback = null
+        currentCallback?.onCustomViewHidden()
     }
 
     private fun applyThemeAndLocale(themeMode: String, languageCode: String) {
@@ -239,6 +297,7 @@ class MainActivity : AppCompatActivity() {
             @JavascriptInterface
             fun onPageBlocked(matchedKeyword: String) {
                 runOnUiThread {
+                    exitVideoFullscreen()
                     incrementBlockedCount()
                     showBlockedPage(getString(R.string.reason_keyword_blocked, matchedKeyword))
                 }
@@ -246,6 +305,14 @@ class MainActivity : AppCompatActivity() {
         }, "HaloBridge")
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                enterVideoFullscreen(view, callback)
+            }
+
+            override fun onHideCustomView() {
+                exitVideoFullscreen()
+            }
+
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 val loading = newProgress in 1..99
                 isPageLoading = loading
@@ -299,6 +366,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                exitVideoFullscreen()
                 isPageLoading = true
                 btnReloadStop.contentDescription = getString(R.string.btn_stop)
                 if (url != null) etUrl.setText(url)
@@ -323,6 +391,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         btnHome.setOnClickListener {
+            exitVideoFullscreen()
             if (!isScreenLocked && !config.navigationPaused && !isOutsideCurfew()) {
                 showHome()
             } else {
@@ -348,6 +417,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnLockNow.setOnClickListener {
+            exitVideoFullscreen()
             triggerImmediateLock()
             Toast.makeText(this, getString(R.string.toast_screen_locked), Toast.LENGTH_SHORT).show()
         }
@@ -378,6 +448,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnParent.setOnClickListener {
+            exitVideoFullscreen()
             promptSettingsPinThen { openParentSettingsDialog() }
         }
     }
@@ -416,6 +487,7 @@ class MainActivity : AppCompatActivity() {
             if (isScreenLocked) promptUnlockPin()
             return
         }
+        exitVideoFullscreen()
         val formattedUrl = when {
             input.startsWith("http://") || input.startsWith("https://") -> input
             input.contains(".") && !input.contains(" ") -> "https://$input"
@@ -435,6 +507,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHome() {
+        exitVideoFullscreen()
         webView.stopLoading()
         isPageLoading = false
         progressBar.visibility = View.GONE
@@ -447,6 +520,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showBlockedPage(reason: String) {
+        exitVideoFullscreen()
         webView.stopLoading()
         isPageLoading = false
         progressBar.visibility = View.GONE
@@ -493,6 +567,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLockOverlay(message: String, buttonText: String) {
+        exitVideoFullscreen()
         webView.stopLoading()
         isPageLoading = false
         progressBar.visibility = View.GONE
