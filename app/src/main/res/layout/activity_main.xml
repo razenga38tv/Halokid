@@ -40,6 +40,18 @@
             app:backgroundTint="@color/card_dark"
             android:textColor="@color/text_primary" />
 
+        <ImageButton
+            android:id="@+id/btnToggleSearch"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_url_input"
+            android:contentDescription="@string/hint_url_search"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/ic_menu_search"
+            app:tint="@color/text_primary" />
+
         <TextView
             android:id="@+id/tvShieldStatus"
             android:layout_width="0dp"
@@ -60,24 +72,23 @@
             android:layout_height="40dp"
             android:minWidth="0dp"
             android:layout_marginEnd="6dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
             android:text="@string/btn_lock_now"
-            android:textSize="12sp"
+            android:textSize="11sp"
             app:backgroundTint="@color/danger_red"
             android:textColor="#FFFFFF" />
 
-        <com.google.android.material.button.MaterialButton
+        <ImageButton
             android:id="@+id/btnParent"
-            android:layout_width="wrap_content"
+            android:layout_width="40dp"
             android:layout_height="40dp"
-            android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="@string/btn_parent"
-            android:textSize="12sp"
-            app:backgroundTint="@color/teal_primary"
-            android:textColor="#FFFFFF" />
+            android:background="@drawable/bg_url_input"
+            android:contentDescription="@string/btn_parent"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/ic_menu_preferences"
+            app:tint="@color/teal_primary" />
     </LinearLayout>
 
     <!-- BARRE D'ADRESSE / RECHERCHE -->
@@ -141,6 +152,7 @@
         android:padding="16dp">
 
         <TextView
+            android:id="@+id/tvHomeTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/home_welcome_title"
@@ -157,6 +169,7 @@
             android:textSize="13sp" />
 
         <TextView
+            android:id="@+id/tvFavoritesHeading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -177,6 +190,7 @@
             android:visibility="gone">
 
             <TextView
+                android:id="@+id/tvEmptyFavTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/empty_favorites_title"
@@ -185,6 +199,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tvEmptyFavDesc"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -195,8 +210,10 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnOpenSettingsFromEmpty"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="wrap_content"
+                android:minHeight="46dp"
                 android:layout_marginTop="14dp"
+                android:maxLines="2"
                 android:text="@string/btn_open_settings_from_empty"
                 app:backgroundTint="@color/teal_primary"
                 android:textColor="#FFFFFF" />
@@ -230,6 +247,7 @@
         android:visibility="gone">
 
         <TextView
+            android:id="@+id/tvBlockTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/block_screen_title"
@@ -250,10 +268,12 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBackHomeFromBlock"
             android:layout_width="wrap_content"
-            android:layout_height="46dp"
+            android:layout_height="wrap_content"
+            android:minHeight="46dp"
             android:layout_marginTop="20dp"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
+            android:maxLines="2"
             android:text="@string/btn_back_home"
             app:backgroundTint="@color/teal_primary"
             android:textColor="#FFFFFF" />
