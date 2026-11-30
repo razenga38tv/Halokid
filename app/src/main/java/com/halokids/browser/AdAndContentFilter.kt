@@ -67,8 +67,9 @@ object AdAndContentFilter {
         if (normalizedText.isBlank()) return null
         for (kw in keywords) {
             val cleanKw = normalizeForMatch(kw)
-            if (cleanKw.isEmpty()) continue
-            if (normalizedText.contains(" $cleanKw ") || normalizedText.contains(cleanKw)) {
+            if (cleanKw.length < 2) continue
+            val pattern = Regex("(^| )${Regex.escape(cleanKw)}( |$)")
+            if (pattern.containsMatchIn(normalizedText)) {
                 return kw
             }
         }
@@ -80,7 +81,7 @@ object AdAndContentFilter {
 
         val cleanKeywords = config.keywords
             .map { it.trim() }
-            .filter { it.isNotEmpty() }
+            .filter { it.length >= 2 }
             .distinct()
 
         if (cleanKeywords.isEmpty()) return ""
@@ -115,17 +116,24 @@ object AdAndContentFilter {
                         .replace(/\s+/g, ' ');
                 }
 
+                function escapeRegExp(str) {
+                    return str.replace(/[.*+?^${'$'}{}()|[\]\\]/g, '\\${'$'}&');
+                }
+
                 const normKeywords = rawKeywords
                     .map(k => ({ raw: k, norm: norm(k) }))
-                    .filter(k => k.norm.length > 0);
+                    .filter(k => k.norm.length >= 2)
+                    .map(k => ({
+                        raw: k.raw,
+                        regex: new RegExp('(^| )' + escapeRegExp(k.norm) + '( |$)')
+                    }));
 
                 function matchKeyword(str) {
-                    const nStr = ' ' + norm(str) + ' ';
-                    if (nStr.trim().length === 0) return null;
+                    const nStr = norm(str);
+                    if (!nStr) return null;
                     for (let i = 0; i < normKeywords.length; i++) {
-                        const item = normKeywords[i];
-                        if (nStr.indexOf(' ' + item.norm + ' ') !== -1 || nStr.indexOf(item.norm) !== -1) {
-                            return item.raw;
+                        if (normKeywords[i].regex.test(nStr)) {
+                            return normKeywords[i].raw;
                         }
                     }
                     return null;
@@ -133,10 +141,12 @@ object AdAndContentFilter {
 
                 function applyRestriction(el) {
                     if (!el || el.dataset.haloRestricted === '1') return;
+                    if (el === document.body || el === document.documentElement) return;
+                    if (el.querySelector && el.querySelectorAll('article, .card, .item, .episode, .anime').length > 3) return;
                     el.dataset.haloRestricted = '1';
                     if (filterMode === 'blur') {
-                        el.style.filter = 'blur(14px)';
-                        el.style.webkitFilter = 'blur(14px)';
+                        el.style.filter = 'blur(12px)';
+                        el.style.webkitFilter = 'blur(12px)';
                         el.style.transition = 'filter 0.2s ease';
                     } else {
                         el.style.display = 'none';
@@ -144,42 +154,25 @@ object AdAndContentFilter {
                     }
                 }
 
-                function checkPageUrlAndTitle() {
-                    const currentInfo = [
-                        window.location.href || '',
-                        document.title || ''
-                    ].join(' ');
-                    const hit = matchKeyword(currentInfo);
-                    if (hit && window.HaloBridge && window.HaloBridge.onPageBlocked) {
-                        window.HaloBridge.onPageBlocked(hit);
-                        return true;
-                    }
-                    return false;
-                }
-
                 function scanNode(root) {
                     if (!root) return;
-                    if (checkPageUrlAndTitle()) return;
-
-                    const selector = 'article, section, li, .card, .item, .episode, .anime, a, h1, h2, h3, h4, p, span, video, iframe, img';
+                    const selector = 'article, .card, .item, .episode, .anime, .thumb, .poster';
                     const nodes = root.querySelectorAll ? root.querySelectorAll(selector) : [];
                     for (let i = 0; i < nodes.length; i++) {
                         const node = nodes[i];
-                        const combined = [
-                            node.innerText || '',
-                            node.textContent || '',
+                        if (node.closest && node.closest('[data-halo-restricted="1"]')) continue;
+
+                        const text = (node.innerText || node.textContent || '').trim();
+                        if (!text || text.length > 350) continue;
+
+                        const altTitle = [
                             node.alt || '',
                             node.title || '',
-                            node.getAttribute ? (node.getAttribute('aria-label') || '') : '',
-                            node.getAttribute ? (node.getAttribute('href') || '') : '',
-                            node.getAttribute ? (node.getAttribute('src') || '') : ''
+                            node.getAttribute ? (node.getAttribute('aria-label') || '') : ''
                         ].join(' ');
 
-                        if (matchKeyword(combined)) {
-                            const target = node.closest
-                                ? (node.closest('article, .card, .item, .episode, .anime, li') || node)
-                                : node;
-                            applyRestriction(target);
+                        if (matchKeyword(text + ' ' + altTitle)) {
+                            applyRestriction(node);
                         }
                     }
                 }
@@ -210,16 +203,7 @@ object AdAndContentFilter {
 
                 setInterval(function() {
                     window.__haloRunScan();
-                }, 1500);
-
-                let lastUrl = window.location.href;
-                setInterval(function() {
-                    if (window.location.href !== lastUrl) {
-                        lastUrl = window.location.href;
-                        checkPageUrlAndTitle();
-                        window.__haloRunScan();
-                    }
-                }, 700);
+                }, 2000);
             })();
         """.trimIndent()
     }
