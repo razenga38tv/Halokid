@@ -67,7 +67,7 @@ object AdAndContentFilter {
         if (normalizedText.isBlank()) return null
         for (kw in keywords) {
             val cleanKw = normalizeForMatch(kw)
-            if (cleanKw.length < 2) continue
+            if (cleanKw.length < 3) continue
             val pattern = Regex("(^| )${Regex.escape(cleanKw)}( |$)")
             if (pattern.containsMatchIn(normalizedText)) {
                 return kw
@@ -81,10 +81,8 @@ object AdAndContentFilter {
 
         val cleanKeywords = config.keywords
             .map { it.trim() }
-            .filter { it.length >= 2 }
+            .filter { it.length >= 3 }
             .distinct()
-
-        if (cleanKeywords.isEmpty()) return ""
 
         val jsKeywords = cleanKeywords.joinToString(",") { kw ->
             val escaped = kw.replace("\\", "\\\\").replace("'", "\\'")
@@ -92,6 +90,8 @@ object AdAndContentFilter {
         }
 
         val mode = if (config.blurInsteadOfHide) "blur" else "hide"
+        val blockAdsFlag = if (config.blockAds) "true" else "false"
+        val blockPopupsFlag = if (config.blockPopups) "true" else "false"
 
         return """
             (function() {
@@ -103,6 +103,8 @@ object AdAndContentFilter {
 
                 const rawKeywords = [$jsKeywords];
                 const filterMode = '$mode';
+                const blockAds = $blockAdsFlag;
+                const blockPopups = $blockPopupsFlag;
 
                 function norm(str) {
                     if (!str) return '';
@@ -122,7 +124,7 @@ object AdAndContentFilter {
 
                 const normKeywords = rawKeywords
                     .map(k => ({ raw: k, norm: norm(k) }))
-                    .filter(k => k.norm.length >= 2)
+                    .filter(k => k.norm.length >= 3)
                     .map(k => ({
                         raw: k.raw,
                         regex: new RegExp('(^| )' + escapeRegExp(k.norm) + '( |$)')
@@ -139,10 +141,49 @@ object AdAndContentFilter {
                     return null;
                 }
 
+                function showAdNoticeBanner() {
+                    if ((!blockAds && !blockPopups) || document.getElementById('halo-ad-notice')) return;
+                    const banner = document.createElement('div');
+                    banner.id = 'halo-ad-notice';
+                    banner.textContent = 'Publicités et pop-ups bloqués par HaloKids';
+                    banner.style.position = 'fixed';
+                    banner.style.bottom = '12px';
+                    banner.style.left = '50%';
+                    banner.style.transform = 'translateX(-50%)';
+                    banner.style.background = 'rgba(15, 23, 42, 0.92)';
+                    banner.style.color = '#E2E8F0';
+                    banner.style.border = '1px solid #14B8A6';
+                    banner.style.borderRadius = '999px';
+                    banner.style.padding = '6px 14px';
+                    banner.style.fontSize = '12px';
+                    banner.style.zIndex = '2147483647';
+                    banner.style.pointerEvents = 'none';
+                    (document.body || document.documentElement).appendChild(banner);
+                }
+
+                function cleanAdElements() {
+                    if (!blockAds && !blockPopups) return;
+                    const adSelectors = '[id*="ad" i], [class*="pub" i], [class*="sponsor" i], [data-ad], ins.adsbygoogle';
+                    const ads = document.querySelectorAll ? document.querySelectorAll(adSelectors) : [];
+                    let removedAny = false;
+                    for (let i = 0; i < ads.length; i++) {
+                        const el = ads[i];
+                        if (el.id === 'halo-ad-notice' || el.closest('#halo-ad-notice')) continue;
+                        if (el.querySelector && el.querySelector('video')) continue;
+                        const label = norm((el.id || '') + ' ' + (el.className || ''));
+                        if (label.indexOf('header') !== -1 || label.indexOf('player') !== -1 || label.indexOf('video') !== -1) continue;
+                        el.style.display = 'none';
+                        removedAny = true;
+                    }
+                    if (removedAny) {
+                        showAdNoticeBanner();
+                    }
+                }
+
                 function applyRestriction(el) {
                     if (!el || el.dataset.haloRestricted === '1') return;
                     if (el === document.body || el === document.documentElement) return;
-                    if (el.querySelector && el.querySelectorAll('article, .card, .item, .episode, .anime').length > 3) return;
+                    if (el.querySelector && el.querySelectorAll('article, .card, .item, .episode, .anime').length > 2) return;
                     el.dataset.haloRestricted = '1';
                     if (filterMode === 'blur') {
                         el.style.filter = 'blur(12px)';
@@ -155,15 +196,15 @@ object AdAndContentFilter {
                 }
 
                 function scanNode(root) {
-                    if (!root) return;
-                    const selector = 'article, .card, .item, .episode, .anime, .thumb, .poster';
+                    if (!root || normKeywords.length === 0) return;
+                    const selector = 'article, .card, .item, .episode, .anime, .thumb, .poster, a';
                     const nodes = root.querySelectorAll ? root.querySelectorAll(selector) : [];
                     for (let i = 0; i < nodes.length; i++) {
                         const node = nodes[i];
                         if (node.closest && node.closest('[data-halo-restricted="1"]')) continue;
 
                         const text = (node.innerText || node.textContent || '').trim();
-                        if (!text || text.length > 350) continue;
+                        if (!text || text.length > 250) continue;
 
                         const altTitle = [
                             node.alt || '',
@@ -172,12 +213,16 @@ object AdAndContentFilter {
                         ].join(' ');
 
                         if (matchKeyword(text + ' ' + altTitle)) {
-                            applyRestriction(node);
+                            const target = (node.tagName === 'A' && node.closest)
+                                ? (node.closest('article, .card, .item, .episode, .anime, .thumb, .poster') || node)
+                                : node;
+                            applyRestriction(target);
                         }
                     }
                 }
 
                 window.__haloRunScan = function() {
+                    cleanAdElements();
                     scanNode(document.body || document.documentElement);
                 };
 
