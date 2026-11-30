@@ -53,6 +53,18 @@ object AdAndContentFilter {
         return allowedHosts.any { targetHost == it || targetHost.endsWith(".$it") }
     }
 
+    fun maxAllowedAgeForGroup(ageGroupIndex: Int): Int {
+        return when (ageGroupIndex) {
+            0 -> 5
+            1 -> 8
+            2 -> 11
+            3 -> 13
+            4 -> 15
+            5 -> 17
+            else -> 99
+        }
+    }
+
     fun normalizeForMatch(raw: String): String {
         val decomposed = Normalizer.normalize(raw.lowercase(), Normalizer.Form.NFD)
         val withoutAccents = decomposed.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
@@ -92,6 +104,8 @@ object AdAndContentFilter {
         val mode = if (config.blurInsteadOfHide) "blur" else "hide"
         val blockAdsFlag = if (config.blockAds) "true" else "false"
         val blockPopupsFlag = if (config.blockPopups) "true" else "false"
+        val maxAllowedAge = maxAllowedAgeForGroup(config.ageGroupIndex)
+        val enforceAgeRatingFlag = if (config.ageGroupIndex <= 3) "true" else "false"
 
         return """
             (function() {
@@ -105,7 +119,10 @@ object AdAndContentFilter {
                 const filterMode = '$mode';
                 const blockAds = $blockAdsFlag;
                 const blockPopups = $blockPopupsFlag;
+                const maxAllowedAge = $maxAllowedAge;
+                const enforceAgeRating = $enforceAgeRatingFlag;
                 let adBannerTimer = null;
+                let pageBlockedSent = false;
 
                 function norm(str) {
                     if (!str) return '';
@@ -140,6 +157,48 @@ object AdAndContentFilter {
                         }
                     }
                     return null;
+                }
+
+                function triggerPageBlock(reasonLabel) {
+                    if (pageBlockedSent) return;
+                    pageBlockedSent = true;
+                    if (window.HaloBridge && window.HaloBridge.onPageBlocked) {
+                        window.HaloBridge.onPageBlocked(reasonLabel);
+                    }
+                }
+
+                function checkMatureWarningAndAgeBadges() {
+                    if (!enforceAgeRating) return;
+                    const bodyText = norm((document.body && document.body.innerText) ? document.body.innerText.slice(0, 6000) : '');
+                    if (!bodyText) return;
+
+                    if (
+                        bodyText.indexOf('contenu pour public averti') !== -1 ||
+                        bodyText.indexOf('public averti') !== -1 ||
+                        bodyText.indexOf('deconseille aux moins de 16 ans') !== -1 ||
+                        bodyText.indexOf('deconseille aux moins de 18 ans') !== -1
+                    ) {
+                        triggerPageBlock('Public averti');
+                        return;
+                    }
+
+                    const badgeCandidates = document.querySelectorAll
+                        ? document.querySelectorAll('span, div, button, a, badge, p')
+                        : [];
+                    for (let i = 0; i < badgeCandidates.length; i++) {
+                        const el = badgeCandidates[i];
+                        if (!el || el.children && el.children.length > 1) continue;
+                        const txt = (el.innerText || el.textContent || '').trim();
+                        if (!txt || txt.length > 12) continue;
+                        const match = txt.match(/^(\d{1,2})\s*\+$/);
+                        if (match) {
+                            const ratingAge = parseInt(match[1], 10);
+                            if (!isNaN(ratingAge) && ratingAge > maxAllowedAge) {
+                                triggerPageBlock(ratingAge + '+ (max ' + maxAllowedAge + ' ans)');
+                                return;
+                            }
+                        }
+                    }
                 }
 
                 function showAdNoticeBanner() {
@@ -276,6 +335,7 @@ object AdAndContentFilter {
 
                 window.__haloRunScan = function() {
                     cleanAdElements();
+                    checkMatureWarningAndAgeBadges();
                     scanNode(document.body || document.documentElement);
                 };
 
