@@ -1,6 +1,7 @@
 package com.halokids.browser
 
 import android.annotation.SuppressLint
+import android.app.TimePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -26,6 +27,8 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.io.ByteArrayInputStream
+import java.util.Calendar
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -33,7 +36,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var config: HaloConfig
 
     private lateinit var btnHome: Button
+    private lateinit var btnReloadStop: Button
     private lateinit var tvShieldStatus: TextView
+    private lateinit var btnLockNow: Button
     private lateinit var btnParent: Button
     private lateinit var urlBarContainer: LinearLayout
     private lateinit var etUrl: EditText
@@ -41,6 +46,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var homeContainer: LinearLayout
     private lateinit var tvBlockedStats: TextView
+    private lateinit var emptyFavoritesCard: LinearLayout
+    private lateinit var btnOpenSettingsFromEmpty: Button
     private lateinit var rvShortcuts: RecyclerView
     private lateinit var webView: WebView
     private lateinit var blockedOverlay: LinearLayout
@@ -51,15 +58,20 @@ class MainActivity : AppCompatActivity() {
     private var blockedCounter = 0
     private val timerHandler = Handler(Looper.getMainLooper())
     private var isScreenLocked = false
+    private var isPageLoading = false
 
     private val screenTimerRunnable = object : Runnable {
         override fun run() {
-            if (config.screenTimeEnabled && !isScreenLocked) {
-                config = config.copy(usedScreenMinutes = config.usedScreenMinutes + 1)
-                settingsManager.saveConfig(config)
-                refreshUiFromConfig()
-                if (config.usedScreenMinutes >= config.dailyLimitMinutes) {
-                    triggerScreenTimeLock()
+            if (!isScreenLocked) {
+                if (isOutsideCurfew()) {
+                    triggerCurfewLock()
+                } else if (config.screenTimeEnabled && !config.navigationPaused) {
+                    config = config.copy(usedScreenMinutes = config.usedScreenMinutes + 1)
+                    settingsManager.saveConfig(config)
+                    refreshUiFromConfig()
+                    if (config.usedScreenMinutes >= config.dailyLimitMinutes) {
+                        triggerScreenTimeLock()
+                    }
                 }
             }
             timerHandler.postDelayed(this, 60_000L)
@@ -67,11 +79,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         settingsManager = SettingsManager(this)
         config = settingsManager.loadConfig()
-
         applyThemeAndLocale(config.themeMode, config.languageCode)
+
+        super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         bindViews()
@@ -79,17 +91,18 @@ class MainActivity : AppCompatActivity() {
         setupWebView()
         setupListeners()
         refreshUiFromConfig()
-
-        if (config.screenTimeEnabled && config.usedScreenMinutes >= config.dailyLimitMinutes) {
-            triggerScreenTimeLock()
-        }
+        checkAccessRestrictionsOnStart()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (isScreenLocked) {
                     promptUnlockPin()
                 } else if (blockedOverlay.visibility == View.VISIBLE) {
-                    showHome()
+                    if (!config.navigationPaused && !isOutsideCurfew()) {
+                        showHome()
+                    } else {
+                        promptUnlockPin()
+                    }
                 } else if (webView.visibility == View.VISIBLE && webView.canGoBack()) {
                     webView.goBack()
                 } else if (webView.visibility == View.VISIBLE) {
@@ -134,7 +147,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun bindViews() {
         btnHome = findViewById(R.id.btnHome)
+        btnReloadStop = findViewById(R.id.btnReloadStop)
         tvShieldStatus = findViewById(R.id.tvShieldStatus)
+        btnLockNow = findViewById(R.id.btnLockNow)
         btnParent = findViewById(R.id.btnParent)
         urlBarContainer = findViewById(R.id.urlBarContainer)
         etUrl = findViewById(R.id.etUrl)
@@ -142,6 +157,8 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         homeContainer = findViewById(R.id.homeContainer)
         tvBlockedStats = findViewById(R.id.tvBlockedStats)
+        emptyFavoritesCard = findViewById(R.id.emptyFavoritesCard)
+        btnOpenSettingsFromEmpty = findViewById(R.id.btnOpenSettingsFromEmpty)
         rvShortcuts = findViewById(R.id.rvShortcuts)
         webView = findViewById(R.id.webView)
         blockedOverlay = findViewById(R.id.blockedOverlay)
@@ -164,15 +181,15 @@ class MainActivity : AppCompatActivity() {
             onLongClick = { position, shortcut ->
                 promptSettingsPinThen {
                     AlertDialog.Builder(this)
-                        .setTitle("Supprimer le raccourci ?")
-                        .setMessage("Retirer « ${shortcut.name} » de l'accueil enfant ?")
-                        .setPositiveButton("Supprimer") { _, _ ->
+                        .setTitle(getString(R.string.dialog_delete_shortcut_title))
+                        .setMessage(getString(R.string.dialog_delete_shortcut_msg, shortcut.name))
+                        .setPositiveButton(getString(R.string.btn_delete)) { _, _ ->
                             val updated = config.shortcuts.toMutableList().apply { removeAt(position) }
                             config = config.copy(shortcuts = updated)
                             settingsManager.saveConfig(config)
                             refreshUiFromConfig()
                         }
-                        .setNegativeButton("Annuler", null)
+                        .setNegativeButton(getString(R.string.btn_cancel), null)
                         .show()
                 }
             }
@@ -198,15 +215,18 @@ class MainActivity : AppCompatActivity() {
             fun onPageBlocked(matchedKeyword: String) {
                 runOnUiThread {
                     incrementBlockedCount()
-                    showBlockedPage("Mot-clé ou catégorie non autorisé détecté : « $matchedKeyword »")
+                    showBlockedPage(getString(R.string.reason_keyword_blocked, matchedKeyword))
                 }
             }
         }, "HaloBridge")
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                val loading = newProgress in 1..99
+                isPageLoading = loading
+                progressBar.visibility = if (loading) View.VISIBLE else View.GONE
                 progressBar.progress = newProgress
+                btnReloadStop.text = getString(if (loading) R.string.btn_stop else R.string.btn_reload)
             }
 
             override fun onCreateWindow(
@@ -218,7 +238,7 @@ class MainActivity : AppCompatActivity() {
                 if (config.protectionEnabled && config.blockPopups) {
                     runOnUiThread {
                         incrementBlockedCount()
-                        Toast.makeText(this@MainActivity, "Pop-up bloquée par HaloKids", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.toast_popup_blocked), Toast.LENGTH_SHORT).show()
                     }
                     return false
                 }
@@ -245,7 +265,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 if (config.protectionEnabled && config.whitelistOnly && !AdAndContentFilter.isUrlAllowedByWhitelist(targetUrl, config.shortcuts)) {
-                    showBlockedPage("Ce site n'est pas dans la liste des favoris autorisés par les parents.")
+                    showBlockedPage(getString(R.string.reason_whitelist_only))
                     return true
                 }
                 etUrl.setText(targetUrl)
@@ -254,12 +274,16 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                isPageLoading = true
+                btnReloadStop.text = getString(R.string.btn_stop)
                 if (url != null) etUrl.setText(url)
                 injectHaloFilter()
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                isPageLoading = false
+                btnReloadStop.text = getString(R.string.btn_reload)
                 injectHaloFilter()
             }
         }
@@ -273,19 +297,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        // Vrai bouton Accueil : ramène toujours à l'accueil de HaloKids
         btnHome.setOnClickListener {
-            if (webView.visibility == View.VISIBLE && webView.canGoBack()) {
-                webView.goBack()
-            } else {
+            if (!isScreenLocked && !config.navigationPaused && !isOutsideCurfew()) {
                 showHome()
+            } else {
+                promptUnlockPin()
             }
         }
-        btnHome.setOnLongClickListener {
-            showHome()
-            true
+
+        // Bouton Actualiser / Stop pendant le chargement
+        btnReloadStop.setOnClickListener {
+            if (isScreenLocked || config.navigationPaused || isOutsideCurfew()) {
+                promptUnlockPin()
+                return@setOnClickListener
+            }
+            if (webView.visibility == View.VISIBLE) {
+                if (isPageLoading) {
+                    webView.stopLoading()
+                    isPageLoading = false
+                    progressBar.visibility = View.GONE
+                    btnReloadStop.text = getString(R.string.btn_reload)
+                } else {
+                    webView.reload()
+                }
+            }
+        }
+
+        // Verrouillage immédiat en un appui
+        btnLockNow.setOnClickListener {
+            triggerImmediateLock()
+            Toast.makeText(this, getString(R.string.toast_screen_locked), Toast.LENGTH_SHORT).show()
         }
 
         btnBackHomeFromBlock.setOnClickListener { showHome() }
+
+        btnOpenSettingsFromEmpty.setOnClickListener {
+            promptSettingsPinThen { openParentSettingsDialog() }
+        }
 
         btnGo.setOnClickListener {
             val raw = etUrl.text.toString().trim()
@@ -307,9 +356,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun formatMinutesAsClock(totalMinutes: Int): String {
+        val h = (totalMinutes / 60).coerceIn(0, 23)
+        val m = (totalMinutes % 60).coerceIn(0, 59)
+        return String.format(Locale.getDefault(), "%02d:%02d", h, m)
+    }
+
+    private fun isOutsideCurfew(): Boolean {
+        if (!config.curfewEnabled) return false
+        val cal = Calendar.getInstance()
+        val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val start = config.curfewStartMinutes
+        val end = config.curfewEndMinutes
+        val allowed = if (start <= end) {
+            nowMinutes in start..end
+        } else {
+            nowMinutes >= start || nowMinutes <= end
+        }
+        return !allowed
+    }
+
+    private fun checkAccessRestrictionsOnStart() {
+        when {
+            config.navigationPaused -> triggerPauseLock()
+            isOutsideCurfew() -> triggerCurfewLock()
+            config.screenTimeEnabled && config.usedScreenMinutes >= config.dailyLimitMinutes -> triggerScreenTimeLock()
+        }
+    }
+
     private fun navigateTo(input: String) {
-        if (isScreenLocked) {
-            promptUnlockPin()
+        if (isScreenLocked || config.navigationPaused || isOutsideCurfew()) {
+            checkAccessRestrictionsOnStart()
+            if (isScreenLocked) promptUnlockPin()
             return
         }
         val formattedUrl = when {
@@ -319,7 +397,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (config.protectionEnabled && config.whitelistOnly && !AdAndContentFilter.isUrlAllowedByWhitelist(formattedUrl, config.shortcuts)) {
-            showBlockedPage("Seuls les sites favoris enregistrés sont autorisés.")
+            showBlockedPage(getString(R.string.reason_whitelist_only))
             return
         }
 
@@ -332,6 +410,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showHome() {
         webView.stopLoading()
+        isPageLoading = false
+        progressBar.visibility = View.GONE
+        btnReloadStop.text = getString(R.string.btn_reload)
         webView.visibility = View.GONE
         blockedOverlay.visibility = View.GONE
         homeContainer.visibility = View.VISIBLE
@@ -340,91 +421,143 @@ class MainActivity : AppCompatActivity() {
 
     private fun showBlockedPage(reason: String) {
         webView.stopLoading()
+        isPageLoading = false
+        progressBar.visibility = View.GONE
+        btnReloadStop.text = getString(R.string.btn_reload)
         webView.visibility = View.GONE
         homeContainer.visibility = View.GONE
         blockedOverlay.visibility = View.VISIBLE
         tvBlockReason.text = reason
+        btnBackHomeFromBlock.text = getString(R.string.btn_back_home)
+        btnBackHomeFromBlock.setOnClickListener { showHome() }
     }
 
     private fun incrementBlockedCount() {
         blockedCounter++
-        tvBlockedStats.text = "Pubs et pop-ups bloqués : $blockedCounter"
+        tvBlockedStats.text = getString(R.string.blocked_stats_format, blockedCounter)
+    }
+
+    private fun triggerImmediateLock() {
+        isScreenLocked = true
+        showLockOverlay(getString(R.string.reason_manual_lock), getString(R.string.btn_unlock_screen))
+    }
+
+    private fun triggerPauseLock() {
+        isScreenLocked = true
+        showLockOverlay(getString(R.string.reason_pause_active), getString(R.string.btn_unlock_screen))
+    }
+
+    private fun triggerCurfewLock() {
+        isScreenLocked = true
+        val startStr = formatMinutesAsClock(config.curfewStartMinutes)
+        val endStr = formatMinutesAsClock(config.curfewEndMinutes)
+        showLockOverlay(
+            getString(R.string.reason_curfew_active, startStr, endStr),
+            getString(R.string.btn_unlock_screen)
+        )
     }
 
     private fun triggerScreenTimeLock() {
         isScreenLocked = true
+        showLockOverlay(
+            getString(R.string.reason_screen_time_over, config.dailyLimitMinutes),
+            getString(R.string.btn_unlock_plus_10)
+        )
+    }
+
+    private fun showLockOverlay(message: String, buttonText: String) {
         webView.stopLoading()
+        isPageLoading = false
+        progressBar.visibility = View.GONE
         webView.visibility = View.GONE
         homeContainer.visibility = View.GONE
         blockedOverlay.visibility = View.VISIBLE
-        tvBlockReason.text = "Temps d'écran écoulé (${config.dailyLimitMinutes} min)."
-        btnBackHomeFromBlock.text = "Déverrouiller (+10 min)"
+        tvBlockReason.text = message
+        btnBackHomeFromBlock.text = buttonText
         btnBackHomeFromBlock.setOnClickListener { promptUnlockPin() }
     }
 
     private fun promptUnlockPin() {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            hint = "PIN de déverrouillage"
+            hint = getString(R.string.hint_unlock_pin)
             setPadding(40, 30, 40, 30)
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Déverrouiller l'écran")
-            .setMessage("Entrez le code PIN de déverrouillage :")
+            .setTitle(getString(R.string.dialog_unlock_pin_title))
+            .setMessage(getString(R.string.dialog_unlock_pin_msg))
             .setView(input)
-            .setPositiveButton("Valider (+10 min)") { _, _ ->
+            .setPositiveButton(getString(R.string.btn_validate)) { _, _ ->
                 if (input.text.toString() == config.unlockPin) {
                     isScreenLocked = false
-                    config = config.copy(dailyLimitMinutes = config.dailyLimitMinutes + 10)
+                    var updated = config
+                    if (updated.navigationPaused) {
+                        updated = updated.copy(navigationPaused = false)
+                    }
+                    if (updated.curfewEnabled && isOutsideCurfew()) {
+                        updated = updated.copy(curfewEnabled = false)
+                    }
+                    if (updated.screenTimeEnabled && updated.usedScreenMinutes >= updated.dailyLimitMinutes) {
+                        updated = updated.copy(dailyLimitMinutes = updated.dailyLimitMinutes + 10)
+                    }
+                    config = updated
                     settingsManager.saveConfig(config)
-                    btnBackHomeFromBlock.text = "Retour à l'accueil"
-                    btnBackHomeFromBlock.setOnClickListener { showHome() }
                     refreshUiFromConfig()
                     showHome()
                 } else {
-                    Toast.makeText(this, "PIN de déverrouillage incorrect", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_wrong_pin), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Annuler", null)
+            .setNegativeButton(getString(R.string.btn_cancel), null)
             .show()
     }
 
     private fun refreshUiFromConfig() {
-        val ageText = HaloConfig.AGE_LABELS.getOrElse(config.ageGroupIndex) { "9 – 11 ans" }.substringBefore(" (")
+        val ageText = HaloConfig.AGE_LABELS.getOrElse(config.ageGroupIndex) { "9 – 11 ans" }
         val timeInfo = if (config.screenTimeEnabled) {
             " • ${config.usedScreenMinutes}/${config.dailyLimitMinutes}m"
         } else {
             ""
         }
-        tvShieldStatus.text = if (config.protectionEnabled) {
-            "Bouclier actif • $ageText$timeInfo"
+        tvShieldStatus.text = if (config.navigationPaused || !config.protectionEnabled) {
+            getString(R.string.shield_paused_format, ageText)
         } else {
-            "Protection en pause$timeInfo"
+            getString(R.string.shield_active_format, ageText, timeInfo)
         }
+
+        tvBlockedStats.text = getString(R.string.blocked_stats_format, blockedCounter)
         urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
-        shortcutAdapter.updateItems(config.shortcuts)
+
+        if (config.shortcuts.isEmpty()) {
+            emptyFavoritesCard.visibility = View.VISIBLE
+            rvShortcuts.visibility = View.GONE
+        } else {
+            emptyFavoritesCard.visibility = View.GONE
+            rvShortcuts.visibility = View.VISIBLE
+            shortcutAdapter.updateItems(config.shortcuts)
+        }
     }
 
     private fun promptSettingsPinThen(onSuccess: () -> Unit) {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            hint = "PIN Paramètres (défaut : 1234)"
+            hint = getString(R.string.hint_settings_pin)
             setPadding(40, 30, 40, 30)
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Paramètres Parents")
-            .setMessage("Entrez le code PIN des paramètres :")
+            .setTitle(getString(R.string.dialog_settings_pin_title))
+            .setMessage(getString(R.string.dialog_settings_pin_msg))
             .setView(input)
-            .setPositiveButton("Valider") { _, _ ->
+            .setPositiveButton(getString(R.string.btn_validate)) { _, _ ->
                 if (input.text.toString() == config.settingsPin) {
                     onSuccess()
                 } else {
-                    Toast.makeText(this, "Code PIN incorrect", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.toast_wrong_pin), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Annuler", null)
+            .setNegativeButton(getString(R.string.btn_cancel), null)
             .show()
     }
 
@@ -441,7 +574,7 @@ class MainActivity : AppCompatActivity() {
         bindCollapsible(view.findViewById(R.id.headerProtection), view.findViewById(R.id.bodyProtection), true)
         bindCollapsible(view.findViewById(R.id.headerAgeKeywords), view.findViewById(R.id.bodyAgeKeywords), true)
         bindCollapsible(view.findViewById(R.id.headerScreenTime), view.findViewById(R.id.bodyScreenTime), true)
-        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), false)
+        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), true)
         bindCollapsible(view.findViewById(R.id.headerPins), view.findViewById(R.id.bodyPins), false)
         bindCollapsible(view.findViewById(R.id.headerAppearance), view.findViewById(R.id.bodyAppearance), false)
 
@@ -456,9 +589,13 @@ class MainActivity : AppCompatActivity() {
         val btnDeleteMatchedKeyword = view.findViewById<Button>(R.id.btnDeleteMatchedKeyword)
         val tvKeywordMatchPreview = view.findViewById<TextView>(R.id.tvKeywordMatchPreview)
         val etKeywords = view.findViewById<EditText>(R.id.etKeywords)
+        val swPauseNavigation = view.findViewById<SwitchMaterial>(R.id.swPauseNavigation)
         val swScreenTimeEnabled = view.findViewById<SwitchMaterial>(R.id.swScreenTimeEnabled)
         val npScreenHours = view.findViewById<NumberPicker>(R.id.npScreenHours)
         val npScreenMinutes = view.findViewById<NumberPicker>(R.id.npScreenMinutes)
+        val swCurfewEnabled = view.findViewById<SwitchMaterial>(R.id.swCurfewEnabled)
+        val btnCurfewStart = view.findViewById<Button>(R.id.btnCurfewStart)
+        val btnCurfewEnd = view.findViewById<Button>(R.id.btnCurfewEnd)
         val etNewShortcutName = view.findViewById<EditText>(R.id.etNewShortcutName)
         val etNewShortcutUrl = view.findViewById<EditText>(R.id.etNewShortcutUrl)
         val btnAddShortcut = view.findViewById<Button>(R.id.btnAddShortcut)
@@ -475,7 +612,28 @@ class MainActivity : AppCompatActivity() {
         swBlur.isChecked = config.blurInsteadOfHide
         swWhitelist.isChecked = config.whitelistOnly
         swUrlBar.isChecked = config.showUrlBar
+        swPauseNavigation.isChecked = config.navigationPaused
         swScreenTimeEnabled.isChecked = config.screenTimeEnabled
+        swCurfewEnabled.isChecked = config.curfewEnabled
+
+        var selectedCurfewStart = config.curfewStartMinutes
+        var selectedCurfewEnd = config.curfewEndMinutes
+        btnCurfewStart.text = "${getString(R.string.label_curfew_start)} ${formatMinutesAsClock(selectedCurfewStart)}"
+        btnCurfewEnd.text = "${getString(R.string.label_curfew_end)} ${formatMinutesAsClock(selectedCurfewEnd)}"
+
+        btnCurfewStart.setOnClickListener {
+            TimePickerDialog(this, { _, hour, minute ->
+                selectedCurfewStart = hour * 60 + minute
+                btnCurfewStart.text = "${getString(R.string.label_curfew_start)} ${formatMinutesAsClock(selectedCurfewStart)}"
+            }, selectedCurfewStart / 60, selectedCurfewStart % 60, true).show()
+        }
+
+        btnCurfewEnd.setOnClickListener {
+            TimePickerDialog(this, { _, hour, minute ->
+                selectedCurfewEnd = hour * 60 + minute
+                btnCurfewEnd.text = "${getString(R.string.label_curfew_end)} ${formatMinutesAsClock(selectedCurfewEnd)}"
+            }, selectedCurfewEnd / 60, selectedCurfewEnd % 60, true).show()
+        }
 
         npScreenHours.minValue = 0
         npScreenHours.maxValue = 12
@@ -516,14 +674,14 @@ class MainActivity : AppCompatActivity() {
             val query = etSearchKeyword.text.toString().trim().lowercase()
             val list = currentKeywordsList()
             if (query.isEmpty()) {
-                tvKeywordMatchPreview.text = "Total mots-clés : ${list.size}. Tape un mot pour filtrer."
+                tvKeywordMatchPreview.text = "(${list.size})"
                 return
             }
             val matches = list.filter { it.lowercase().contains(query) }
             tvKeywordMatchPreview.text = if (matches.isEmpty()) {
-                "Aucun mot trouvé pour « $query »"
+                "0"
             } else {
-                "Correspondances (${matches.size}) : ${matches.take(8).joinToString(", ")}"
+                "(${matches.size}) ${matches.take(8).joinToString(", ")}"
             }
         }
 
@@ -537,32 +695,29 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        // Suppression directe de toutes les correspondances trouvées par la recherche
         btnDeleteMatchedKeyword.setOnClickListener {
             val query = etSearchKeyword.text.toString().trim().lowercase()
-            if (query.isEmpty()) {
-                Toast.makeText(this, "Saisis d'abord un mot dans la recherche", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
+            if (query.isEmpty()) return@setOnClickListener
             val list = currentKeywordsList()
             val removed = list.filter { it.lowercase().contains(query) }
-            if (removed.isEmpty()) {
-                Toast.makeText(this, "Aucun mot-clé correspondant à supprimer", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
+            if (removed.isEmpty()) return@setOnClickListener
             list.removeAll { it.lowercase().contains(query) }
             etKeywords.setText(list.joinToString(", "))
             updateKeywordSearchPreview()
-            Toast.makeText(this, "Supprimé : ${removed.joinToString(", ")}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "- ${removed.joinToString(", ")}", Toast.LENGTH_SHORT).show()
         }
 
         val themeKeys = listOf("dark", "light", "system")
-        val themeLabels = listOf("Thème : Sombre", "Thème : Clair", "Thème : Système")
+        val themeLabels = listOf(
+            getString(R.string.theme_dark),
+            getString(R.string.theme_light),
+            getString(R.string.theme_system)
+        )
         spinnerTheme.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, themeLabels)
         spinnerTheme.setSelection(themeKeys.indexOf(config.themeMode).coerceAtLeast(0))
 
         val langKeys = HaloConfig.SUPPORTED_LANGUAGES.map { it.first }
-        val langLabels = HaloConfig.SUPPORTED_LANGUAGES.map { "Langue : ${it.second}" }
+        val langLabels = HaloConfig.SUPPORTED_LANGUAGES.map { it.second }
         spinnerLanguage.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, langLabels)
         spinnerLanguage.setSelection(langKeys.indexOf(config.languageCode).coerceAtLeast(0))
 
@@ -577,7 +732,7 @@ class MainActivity : AppCompatActivity() {
                 currentShortcuts.add(ShortcutItem(name, url))
                 etNewShortcutName.setText("")
                 etNewShortcutUrl.setText("")
-                Toast.makeText(this, "Favori « $name » ajouté", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "+ $name", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -585,34 +740,34 @@ class MainActivity : AppCompatActivity() {
             val json = settingsManager.toJsonString(config)
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("HaloKids Backup", json))
-            Toast.makeText(this, "Sauvegarde copiée !", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.btn_export_backup), Toast.LENGTH_SHORT).show()
         }
 
         btnImport.setOnClickListener {
             val importInput = EditText(this).apply {
-                hint = "Collez votre sauvegarde JSON"
+                hint = "JSON"
                 minLines = 3
             }
             AlertDialog.Builder(this)
-                .setTitle("Restaurer une sauvegarde")
+                .setTitle(getString(R.string.btn_import_backup))
                 .setView(importInput)
-                .setPositiveButton("Restaurer") { _, _ ->
+                .setPositiveButton(getString(R.string.btn_import_backup)) { _, _ ->
                     val pasted = importInput.text.toString().trim()
                     if (pasted.isNotEmpty()) {
                         config = settingsManager.parseJson(pasted)
                         settingsManager.saveConfig(config)
                         applyThemeAndLocale(config.themeMode, config.languageCode)
                         refreshUiFromConfig()
-                        Toast.makeText(this, "Réglages restaurés !", Toast.LENGTH_SHORT).show()
+                        recreate()
                     }
                 }
-                .setNegativeButton("Annuler", null)
+                .setNegativeButton(getString(R.string.btn_cancel), null)
                 .show()
         }
 
         AlertDialog.Builder(this)
             .setView(view)
-            .setPositiveButton("Enregistrer") { _, _ ->
+            .setPositiveButton(getString(R.string.btn_save)) { _, _ ->
                 val parsedKeywords = etKeywords.text.toString()
                     .split(",")
                     .map { it.trim().lowercase() }
@@ -641,8 +796,12 @@ class MainActivity : AppCompatActivity() {
                     blurInsteadOfHide = swBlur.isChecked,
                     whitelistOnly = swWhitelist.isChecked,
                     showUrlBar = swUrlBar.isChecked,
+                    navigationPaused = swPauseNavigation.isChecked,
                     screenTimeEnabled = swScreenTimeEnabled.isChecked,
                     dailyLimitMinutes = totalMinutes,
+                    curfewEnabled = swCurfewEnabled.isChecked,
+                    curfewStartMinutes = selectedCurfewStart,
+                    curfewEndMinutes = selectedCurfewEnd,
                     themeMode = selectedTheme,
                     languageCode = selectedLang,
                     keywords = parsedKeywords,
@@ -650,6 +809,9 @@ class MainActivity : AppCompatActivity() {
                 )
                 settingsManager.saveConfig(config)
                 refreshUiFromConfig()
+                checkAccessRestrictionsOnStart()
+
+                Toast.makeText(this, getString(R.string.toast_settings_saved), Toast.LENGTH_SHORT).show()
 
                 if (languageChanged || themeChanged) {
                     applyThemeAndLocale(config.themeMode, config.languageCode)
@@ -657,9 +819,8 @@ class MainActivity : AppCompatActivity() {
                 } else if (webView.visibility == View.VISIBLE) {
                     webView.reload()
                 }
-                Toast.makeText(this, "Paramètres HaloKids enregistrés", Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("Fermer", null)
+            .setNegativeButton(getString(R.string.btn_close), null)
             .show()
     }
 }
