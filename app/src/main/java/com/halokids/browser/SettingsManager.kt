@@ -11,7 +11,7 @@ data class ShortcutItem(
 )
 
 data class HaloConfig(
-    val schemaVersion: Int = 3,
+    val schemaVersion: Int = 4,
     val settingsPin: String = "1234",
     val unlockPin: String = "1234",
     val ageGroupIndex: Int = 2,
@@ -21,23 +21,27 @@ data class HaloConfig(
     val blurInsteadOfHide: Boolean = true,
     val whitelistOnly: Boolean = false,
     val showUrlBar: Boolean = true,
+    val navigationPaused: Boolean = false,
     val screenTimeEnabled: Boolean = false,
     val dailyLimitMinutes: Int = 60,
     val usedScreenMinutes: Int = 0,
+    val curfewEnabled: Boolean = false,
+    val curfewStartMinutes: Int = 8 * 60,  // 08:00
+    val curfewEndMinutes: Int = 20 * 60,   // 20:00
     val themeMode: String = "dark",
     val languageCode: String = "fr",
     val keywords: List<String> = defaultKeywordsForAge(2),
-    val shortcuts: List<ShortcutItem> = defaultShortcuts()
+    val shortcuts: List<ShortcutItem> = emptyList()
 ) {
     companion object {
         val AGE_LABELS = listOf(
-            "3 – 5 ans (Tout-petits)",
-            "6 – 8 ans (Jeune enfant)",
-            "9 – 11 ans (Enfant)",
-            "12 – 13 ans (Pré-ado)",
-            "14 – 15 ans (Jeune ado)",
-            "16 – 17 ans (Grand ado)",
-            "18+ / Personnalisé"
+            "3 – 5 ans",
+            "6 – 8 ans",
+            "9 – 11 ans",
+            "12 – 13 ans",
+            "14 – 15 ans",
+            "16 – 17 ans",
+            "18+"
         )
 
         val SUPPORTED_LANGUAGES = listOf(
@@ -46,7 +50,7 @@ data class HaloConfig(
             "es" to "Español",
             "pl" to "Polski",
             "en" to "English",
-            "system" to "Système"
+            "system" to "System"
         )
 
         private val SPECIFIC_EXCLUDED_ANIME_PACK = listOf(
@@ -132,15 +136,6 @@ data class HaloConfig(
                 else -> emptyList()
             }
         }
-
-        fun defaultShortcuts(): List<ShortcutItem> {
-            return listOf(
-                ShortcutItem("DessinAnime", "https://dessinanime.cc/", "cartoon"),
-                ShortcutItem("Lumni", "https://www.lumni.fr/", "school"),
-                ShortcutItem("FranceTV Kids", "https://www.france.tv/enfants/", "cartoon"),
-                ShortcutItem("Vikidia", "https://fr.vikidia.org/", "school")
-            )
-        }
     }
 }
 
@@ -158,7 +153,7 @@ class SettingsManager(context: Context) {
 
     fun toJsonString(config: HaloConfig): String {
         val obj = JSONObject()
-        obj.put("schema_version", 3)
+        obj.put("schema_version", 4)
         obj.put("settingsPin", config.settingsPin)
         obj.put("unlockPin", config.unlockPin)
         obj.put("ageGroupIndex", config.ageGroupIndex)
@@ -168,9 +163,13 @@ class SettingsManager(context: Context) {
         obj.put("blurInsteadOfHide", config.blurInsteadOfHide)
         obj.put("whitelistOnly", config.whitelistOnly)
         obj.put("showUrlBar", config.showUrlBar)
+        obj.put("navigationPaused", config.navigationPaused)
         obj.put("screenTimeEnabled", config.screenTimeEnabled)
         obj.put("dailyLimitMinutes", config.dailyLimitMinutes)
         obj.put("usedScreenMinutes", config.usedScreenMinutes)
+        obj.put("curfewEnabled", config.curfewEnabled)
+        obj.put("curfewStartMinutes", config.curfewStartMinutes)
+        obj.put("curfewEndMinutes", config.curfewEndMinutes)
         obj.put("themeMode", config.themeMode)
         obj.put("languageCode", config.languageCode)
 
@@ -220,7 +219,7 @@ class SettingsManager(context: Context) {
             }
 
             HaloConfig(
-                schemaVersion = obj.optInt("schema_version", 3),
+                schemaVersion = obj.optInt("schema_version", 4),
                 settingsPin = obj.optString("settingsPin", legacyPin),
                 unlockPin = obj.optString("unlockPin", legacyPin),
                 ageGroupIndex = obj.optInt("ageGroupIndex", 2).coerceIn(0, 6),
@@ -230,13 +229,17 @@ class SettingsManager(context: Context) {
                 blurInsteadOfHide = obj.optBoolean("blurInsteadOfHide", true),
                 whitelistOnly = obj.optBoolean("whitelistOnly", false),
                 showUrlBar = obj.optBoolean("showUrlBar", true),
+                navigationPaused = obj.optBoolean("navigationPaused", false),
                 screenTimeEnabled = obj.optBoolean("screenTimeEnabled", false),
                 dailyLimitMinutes = obj.optInt("dailyLimitMinutes", 60).coerceIn(5, 720),
                 usedScreenMinutes = obj.optInt("usedScreenMinutes", 0).coerceAtLeast(0),
+                curfewEnabled = obj.optBoolean("curfewEnabled", false),
+                curfewStartMinutes = obj.optInt("curfewStartMinutes", 8 * 60).coerceIn(0, 1439),
+                curfewEndMinutes = obj.optInt("curfewEndMinutes", 20 * 60).coerceIn(0, 1439),
                 themeMode = obj.optString("themeMode", "dark"),
                 languageCode = obj.optString("languageCode", "fr"),
                 keywords = kwList,
-                shortcuts = if (scList.isEmpty()) HaloConfig.defaultShortcuts() else scList
+                shortcuts = scList
             )
         } catch (e: Exception) {
             HaloConfig()
