@@ -105,6 +105,7 @@ object AdAndContentFilter {
                 const filterMode = '$mode';
                 const blockAds = $blockAdsFlag;
                 const blockPopups = $blockPopupsFlag;
+                let adBannerTimer = null;
 
                 function norm(str) {
                     if (!str) return '';
@@ -142,41 +143,92 @@ object AdAndContentFilter {
                 }
 
                 function showAdNoticeBanner() {
-                    if ((!blockAds && !blockPopups) || document.getElementById('halo-ad-notice')) return;
-                    const banner = document.createElement('div');
-                    banner.id = 'halo-ad-notice';
-                    banner.textContent = 'Publicités et pop-ups bloqués par HaloKids';
-                    banner.style.position = 'fixed';
-                    banner.style.bottom = '12px';
-                    banner.style.left = '50%';
-                    banner.style.transform = 'translateX(-50%)';
-                    banner.style.background = 'rgba(15, 23, 42, 0.92)';
-                    banner.style.color = '#E2E8F0';
-                    banner.style.border = '1px solid #14B8A6';
-                    banner.style.borderRadius = '999px';
-                    banner.style.padding = '6px 14px';
-                    banner.style.fontSize = '12px';
-                    banner.style.zIndex = '2147483647';
-                    banner.style.pointerEvents = 'none';
-                    (document.body || document.documentElement).appendChild(banner);
+                    if (!blockAds && !blockPopups) return;
+                    let banner = document.getElementById('halo-ad-notice');
+                    if (!banner) {
+                        banner = document.createElement('div');
+                        banner.id = 'halo-ad-notice';
+                        banner.textContent = 'Publicités et pop-ups bloqués par HaloKids';
+                        banner.style.position = 'fixed';
+                        banner.style.bottom = '18px';
+                        banner.style.left = '50%';
+                        banner.style.transform = 'translateX(-50%)';
+                        banner.style.background = 'rgba(15, 23, 42, 0.94)';
+                        banner.style.color = '#E2E8F0';
+                        banner.style.border = '1px solid #14B8A6';
+                        banner.style.borderRadius = '999px';
+                        banner.style.padding = '8px 16px';
+                        banner.style.fontSize = '12px';
+                        banner.style.zIndex = '2147483647';
+                        banner.style.pointerEvents = 'none';
+                        banner.style.opacity = '1';
+                        banner.style.transition = 'opacity 0.35s ease';
+                        (document.body || document.documentElement).appendChild(banner);
+                    } else {
+                        banner.style.display = 'block';
+                        banner.style.opacity = '1';
+                    }
+
+                    if (adBannerTimer) {
+                        clearTimeout(adBannerTimer);
+                    }
+                    adBannerTimer = setTimeout(function() {
+                        const current = document.getElementById('halo-ad-notice');
+                        if (!current) return;
+                        current.style.opacity = '0';
+                        setTimeout(function() {
+                            if (current.parentNode) {
+                                current.parentNode.removeChild(current);
+                            }
+                        }, 350);
+                    }, 3000);
                 }
+
+                document.addEventListener('click', function(ev) {
+                    const restrictedEl = ev.target && ev.target.closest ? ev.target.closest('[data-halo-restricted="1"]') : null;
+                    if (restrictedEl) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        ev.stopImmediatePropagation();
+                        return false;
+                    }
+                }, true);
 
                 function cleanAdElements() {
                     if (!blockAds && !blockPopups) return;
                     const adSelectors = '[id*="ad" i], [class*="pub" i], [class*="sponsor" i], [data-ad], ins.adsbygoogle';
                     const ads = document.querySelectorAll ? document.querySelectorAll(adSelectors) : [];
-                    let removedAny = false;
+                    let hiddenNow = false;
                     for (let i = 0; i < ads.length; i++) {
                         const el = ads[i];
                         if (el.id === 'halo-ad-notice' || el.closest('#halo-ad-notice')) continue;
+                        if (el.dataset.haloAdHidden === '1') continue;
                         if (el.querySelector && el.querySelector('video')) continue;
                         const label = norm((el.id || '') + ' ' + (el.className || ''));
                         if (label.indexOf('header') !== -1 || label.indexOf('player') !== -1 || label.indexOf('video') !== -1) continue;
-                        el.style.display = 'none';
-                        removedAny = true;
+                        if (el.style.display !== 'none') {
+                            el.style.display = 'none';
+                            el.dataset.haloAdHidden = '1';
+                            hiddenNow = true;
+                        }
                     }
-                    if (removedAny) {
+                    if (hiddenNow) {
                         showAdNoticeBanner();
+                    }
+                }
+
+                function lockInteractionsOn(el) {
+                    el.style.pointerEvents = 'none';
+                    el.setAttribute('aria-disabled', 'true');
+                    if (el.tagName === 'A') {
+                        el.removeAttribute('href');
+                    }
+                    const links = el.querySelectorAll ? el.querySelectorAll('a, button') : [];
+                    for (let i = 0; i < links.length; i++) {
+                        links[i].style.pointerEvents = 'none';
+                        if (links[i].tagName === 'A') {
+                            links[i].removeAttribute('href');
+                        }
                     }
                 }
 
@@ -185,6 +237,7 @@ object AdAndContentFilter {
                     if (el === document.body || el === document.documentElement) return;
                     if (el.querySelector && el.querySelectorAll('article, .card, .item, .episode, .anime').length > 2) return;
                     el.dataset.haloRestricted = '1';
+                    lockInteractionsOn(el);
                     if (filterMode === 'blur') {
                         el.style.filter = 'blur(12px)';
                         el.style.webkitFilter = 'blur(12px)';
