@@ -15,6 +15,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
@@ -22,6 +23,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -37,9 +39,10 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var btnHome: Button
     private lateinit var btnReloadStop: Button
+    private lateinit var btnToggleSearch: ImageButton
     private lateinit var tvShieldStatus: TextView
     private lateinit var btnLockNow: Button
-    private lateinit var btnParent: Button
+    private lateinit var btnParent: ImageButton
     private lateinit var urlBarContainer: LinearLayout
     private lateinit var etUrl: EditText
     private lateinit var btnGo: Button
@@ -145,9 +148,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun createThemedSpinnerAdapter(items: List<String>): ArrayAdapter<String> {
+        val primaryColor = ContextCompat.getColor(this, R.color.text_primary)
+        val surfaceColor = ContextCompat.getColor(this, R.color.surface_dark)
+        return object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(primaryColor)
+                return v
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getDropDownView(position, convertView, parent) as TextView
+                v.setTextColor(primaryColor)
+                v.setBackgroundColor(surfaceColor)
+                return v
+            }
+        }.also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+    }
+
     private fun bindViews() {
         btnHome = findViewById(R.id.btnHome)
         btnReloadStop = findViewById(R.id.btnReloadStop)
+        btnToggleSearch = findViewById(R.id.btnToggleSearch)
         tvShieldStatus = findViewById(R.id.tvShieldStatus)
         btnLockNow = findViewById(R.id.btnLockNow)
         btnParent = findViewById(R.id.btnParent)
@@ -297,7 +322,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        // Vrai bouton Accueil : ramène toujours à l'accueil de HaloKids
         btnHome.setOnClickListener {
             if (!isScreenLocked && !config.navigationPaused && !isOutsideCurfew()) {
                 showHome()
@@ -306,7 +330,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Bouton Actualiser / Stop pendant le chargement
         btnReloadStop.setOnClickListener {
             if (isScreenLocked || config.navigationPaused || isOutsideCurfew()) {
                 promptUnlockPin()
@@ -324,7 +347,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Verrouillage immédiat en un appui
+        // Loupe : affiche/masque ou focus la barre de recherche/adresse
+        btnToggleSearch.setOnClickListener {
+            if (isScreenLocked || config.navigationPaused || isOutsideCurfew()) {
+                promptUnlockPin()
+                return@setOnClickListener
+            }
+            if (urlBarContainer.visibility == View.VISIBLE) {
+                etUrl.requestFocus()
+            } else {
+                urlBarContainer.visibility = View.VISIBLE
+                etUrl.requestFocus()
+            }
+        }
+
         btnLockNow.setOnClickListener {
             triggerImmediateLock()
             Toast.makeText(this, getString(R.string.toast_screen_locked), Toast.LENGTH_SHORT).show()
@@ -618,20 +654,20 @@ class MainActivity : AppCompatActivity() {
 
         var selectedCurfewStart = config.curfewStartMinutes
         var selectedCurfewEnd = config.curfewEndMinutes
-        btnCurfewStart.text = "${getString(R.string.label_curfew_start)} ${formatMinutesAsClock(selectedCurfewStart)}"
-        btnCurfewEnd.text = "${getString(R.string.label_curfew_end)} ${formatMinutesAsClock(selectedCurfewEnd)}"
+        btnCurfewStart.text = "${getString(R.string.label_curfew_start)}\n${formatMinutesAsClock(selectedCurfewStart)}"
+        btnCurfewEnd.text = "${getString(R.string.label_curfew_end)}\n${formatMinutesAsClock(selectedCurfewEnd)}"
 
         btnCurfewStart.setOnClickListener {
             TimePickerDialog(this, { _, hour, minute ->
                 selectedCurfewStart = hour * 60 + minute
-                btnCurfewStart.text = "${getString(R.string.label_curfew_start)} ${formatMinutesAsClock(selectedCurfewStart)}"
+                btnCurfewStart.text = "${getString(R.string.label_curfew_start)}\n${formatMinutesAsClock(selectedCurfewStart)}"
             }, selectedCurfewStart / 60, selectedCurfewStart % 60, true).show()
         }
 
         btnCurfewEnd.setOnClickListener {
             TimePickerDialog(this, { _, hour, minute ->
                 selectedCurfewEnd = hour * 60 + minute
-                btnCurfewEnd.text = "${getString(R.string.label_curfew_end)} ${formatMinutesAsClock(selectedCurfewEnd)}"
+                btnCurfewEnd.text = "${getString(R.string.label_curfew_end)}\n${formatMinutesAsClock(selectedCurfewEnd)}"
             }, selectedCurfewEnd / 60, selectedCurfewEnd % 60, true).show()
         }
 
@@ -645,8 +681,7 @@ class MainActivity : AppCompatActivity() {
         npScreenMinutes.wrapSelectorWheel = true
         npScreenMinutes.value = (config.dailyLimitMinutes % 60).coerceIn(0, 59)
 
-        val ageAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, HaloConfig.AGE_LABELS)
-        spinnerAge.adapter = ageAdapter
+        spinnerAge.adapter = createThemedSpinnerAdapter(HaloConfig.AGE_LABELS)
         spinnerAge.setSelection(config.ageGroupIndex)
 
         var lastSelectedAge = config.ageGroupIndex
@@ -713,12 +748,12 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.theme_light),
             getString(R.string.theme_system)
         )
-        spinnerTheme.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, themeLabels)
+        spinnerTheme.adapter = createThemedSpinnerAdapter(themeLabels)
         spinnerTheme.setSelection(themeKeys.indexOf(config.themeMode).coerceAtLeast(0))
 
         val langKeys = HaloConfig.SUPPORTED_LANGUAGES.map { it.first }
         val langLabels = HaloConfig.SUPPORTED_LANGUAGES.map { it.second }
-        spinnerLanguage.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, langLabels)
+        spinnerLanguage.adapter = createThemedSpinnerAdapter(langLabels)
         spinnerLanguage.setSelection(langKeys.indexOf(config.languageCode).coerceAtLeast(0))
 
         val currentShortcuts = config.shortcuts.toMutableList()
@@ -757,8 +792,7 @@ class MainActivity : AppCompatActivity() {
                         config = settingsManager.parseJson(pasted)
                         settingsManager.saveConfig(config)
                         applyThemeAndLocale(config.themeMode, config.languageCode)
-                        refreshUiFromConfig()
-                        recreate()
+                        window.decorView.post { recreate() }
                     }
                 }
                 .setNegativeButton(getString(R.string.btn_cancel), null)
@@ -815,7 +849,7 @@ class MainActivity : AppCompatActivity() {
 
                 if (languageChanged || themeChanged) {
                     applyThemeAndLocale(config.themeMode, config.languageCode)
-                    recreate()
+                    window.decorView.post { recreate() }
                 } else if (webView.visibility == View.VISIBLE) {
                     webView.reload()
                 }
