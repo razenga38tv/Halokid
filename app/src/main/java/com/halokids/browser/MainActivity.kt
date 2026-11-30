@@ -37,15 +37,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var settingsManager: SettingsManager
     private lateinit var config: HaloConfig
 
-    private lateinit var btnHome: Button
-    private lateinit var btnReloadStop: Button
-    private lateinit var btnToggleSearch: ImageButton
+    private lateinit var btnHome: ImageButton
+    private lateinit var btnReloadStop: ImageButton
     private lateinit var tvShieldStatus: TextView
-    private lateinit var btnLockNow: Button
+    private lateinit var btnLockNow: ImageButton
     private lateinit var btnParent: ImageButton
     private lateinit var urlBarContainer: LinearLayout
     private lateinit var etUrl: EditText
-    private lateinit var btnGo: Button
+    private lateinit var btnGo: ImageButton
     private lateinit var progressBar: ProgressBar
     private lateinit var homeContainer: LinearLayout
     private lateinit var tvBlockedStats: TextView
@@ -172,7 +171,6 @@ class MainActivity : AppCompatActivity() {
     private fun bindViews() {
         btnHome = findViewById(R.id.btnHome)
         btnReloadStop = findViewById(R.id.btnReloadStop)
-        btnToggleSearch = findViewById(R.id.btnToggleSearch)
         tvShieldStatus = findViewById(R.id.tvShieldStatus)
         btnLockNow = findViewById(R.id.btnLockNow)
         btnParent = findViewById(R.id.btnParent)
@@ -251,7 +249,7 @@ class MainActivity : AppCompatActivity() {
                 isPageLoading = loading
                 progressBar.visibility = if (loading) View.VISIBLE else View.GONE
                 progressBar.progress = newProgress
-                btnReloadStop.text = getString(if (loading) R.string.btn_stop else R.string.btn_reload)
+                btnReloadStop.contentDescription = getString(if (loading) R.string.btn_stop else R.string.btn_reload)
             }
 
             override fun onCreateWindow(
@@ -300,7 +298,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 isPageLoading = true
-                btnReloadStop.text = getString(R.string.btn_stop)
+                btnReloadStop.contentDescription = getString(R.string.btn_stop)
                 if (url != null) etUrl.setText(url)
                 injectHaloFilter()
             }
@@ -308,7 +306,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 isPageLoading = false
-                btnReloadStop.text = getString(R.string.btn_reload)
+                btnReloadStop.contentDescription = getString(R.string.btn_reload)
                 injectHaloFilter()
             }
         }
@@ -340,20 +338,11 @@ class MainActivity : AppCompatActivity() {
                     webView.stopLoading()
                     isPageLoading = false
                     progressBar.visibility = View.GONE
-                    btnReloadStop.text = getString(R.string.btn_reload)
+                    btnReloadStop.contentDescription = getString(R.string.btn_reload)
                 } else {
                     webView.reload()
                 }
             }
-        }
-
-        btnToggleSearch.setOnClickListener {
-            if (isScreenLocked || config.navigationPaused || isOutsideCurfew()) {
-                promptUnlockPin()
-                return@setOnClickListener
-            }
-            urlBarContainer.visibility = View.VISIBLE
-            etUrl.requestFocus()
         }
 
         btnLockNow.setOnClickListener {
@@ -369,7 +358,11 @@ class MainActivity : AppCompatActivity() {
 
         btnGo.setOnClickListener {
             val raw = etUrl.text.toString().trim()
-            if (raw.isNotEmpty()) navigateTo(raw)
+            if (raw.isNotEmpty()) {
+                navigateTo(raw)
+            } else {
+                etUrl.requestFocus()
+            }
         }
 
         etUrl.setOnEditorActionListener { _, actionId, _ ->
@@ -443,7 +436,7 @@ class MainActivity : AppCompatActivity() {
         webView.stopLoading()
         isPageLoading = false
         progressBar.visibility = View.GONE
-        btnReloadStop.text = getString(R.string.btn_reload)
+        btnReloadStop.contentDescription = getString(R.string.btn_reload)
         webView.visibility = View.GONE
         blockedOverlay.visibility = View.GONE
         homeContainer.visibility = View.VISIBLE
@@ -455,7 +448,7 @@ class MainActivity : AppCompatActivity() {
         webView.stopLoading()
         isPageLoading = false
         progressBar.visibility = View.GONE
-        btnReloadStop.text = getString(R.string.btn_reload)
+        btnReloadStop.contentDescription = getString(R.string.btn_reload)
         webView.visibility = View.GONE
         homeContainer.visibility = View.GONE
         blockedOverlay.visibility = View.VISIBLE
@@ -543,16 +536,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshUiFromConfig() {
-        val ageText = HaloConfig.AGE_LABELS.getOrElse(config.ageGroupIndex) { "9 – 11 ans" }
+        val ageShort = HaloConfig.AGE_LABELS.getOrElse(config.ageGroupIndex) { "9–11" }
+            .replace(" ans", "")
+            .replace(" ", "")
         val timeInfo = if (config.screenTimeEnabled) {
             " • ${config.usedScreenMinutes}/${config.dailyLimitMinutes}m"
         } else {
             ""
         }
         tvShieldStatus.text = if (config.navigationPaused || !config.protectionEnabled) {
-            getString(R.string.shield_paused_format, ageText)
+            "⏸ $ageShort"
         } else {
-            getString(R.string.shield_active_format, ageText, timeInfo)
+            "🛡️ $ageShort$timeInfo"
         }
 
         tvBlockedStats.text = getString(R.string.blocked_stats_format, blockedCounter)
