@@ -347,18 +347,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Loupe : affiche/masque ou focus la barre de recherche/adresse
         btnToggleSearch.setOnClickListener {
             if (isScreenLocked || config.navigationPaused || isOutsideCurfew()) {
                 promptUnlockPin()
                 return@setOnClickListener
             }
-            if (urlBarContainer.visibility == View.VISIBLE) {
-                etUrl.requestFocus()
-            } else {
-                urlBarContainer.visibility = View.VISIBLE
-                etUrl.requestFocus()
-            }
+            urlBarContainer.visibility = View.VISIBLE
+            etUrl.requestFocus()
         }
 
         btnLockNow.setOnClickListener {
@@ -453,6 +448,7 @@ class MainActivity : AppCompatActivity() {
         blockedOverlay.visibility = View.GONE
         homeContainer.visibility = View.VISIBLE
         etUrl.setText("")
+        refreshUiFromConfig()
     }
 
     private fun showBlockedPage(reason: String) {
@@ -531,9 +527,6 @@ class MainActivity : AppCompatActivity() {
                     if (updated.navigationPaused) {
                         updated = updated.copy(navigationPaused = false)
                     }
-                    if (updated.curfewEnabled && isOutsideCurfew()) {
-                        updated = updated.copy(curfewEnabled = false)
-                    }
                     if (updated.screenTimeEnabled && updated.usedScreenMinutes >= updated.dailyLimitMinutes) {
                         updated = updated.copy(dailyLimitMinutes = updated.dailyLimitMinutes + 10)
                     }
@@ -610,7 +603,7 @@ class MainActivity : AppCompatActivity() {
         bindCollapsible(view.findViewById(R.id.headerProtection), view.findViewById(R.id.bodyProtection), true)
         bindCollapsible(view.findViewById(R.id.headerAgeKeywords), view.findViewById(R.id.bodyAgeKeywords), true)
         bindCollapsible(view.findViewById(R.id.headerScreenTime), view.findViewById(R.id.bodyScreenTime), true)
-        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), true)
+        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), false)
         bindCollapsible(view.findViewById(R.id.headerPins), view.findViewById(R.id.bodyPins), false)
         bindCollapsible(view.findViewById(R.id.headerAppearance), view.findViewById(R.id.bodyAppearance), false)
 
@@ -764,7 +757,11 @@ class MainActivity : AppCompatActivity() {
                 if (!url.startsWith("http://") && !url.startsWith("https://")) {
                     url = "https://$url"
                 }
-                currentShortcuts.add(ShortcutItem(name, url))
+                val newItem = ShortcutItem(name, url)
+                currentShortcuts.add(newItem)
+                config = config.copy(shortcuts = currentShortcuts.toList())
+                settingsManager.saveConfig(config)
+                refreshUiFromConfig()
                 etNewShortcutName.setText("")
                 etNewShortcutUrl.setText("")
                 Toast.makeText(this, "+ $name", Toast.LENGTH_SHORT).show()
@@ -839,7 +836,7 @@ class MainActivity : AppCompatActivity() {
                     themeMode = selectedTheme,
                     languageCode = selectedLang,
                     keywords = parsedKeywords,
-                    shortcuts = currentShortcuts
+                    shortcuts = currentShortcuts.toList()
                 )
                 settingsManager.saveConfig(config)
                 refreshUiFromConfig()
