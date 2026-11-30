@@ -24,8 +24,21 @@ class ShortcutAdapter(
     )
 
     inner class ShortcutViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        val tvBadge: TextView = itemView.findViewById(R.id.tvBadge)
-        val tvTitle: TextView = itemView.findViewById(R.id.tvTitle)
+        private val textViews: List<TextView> = collectTextViews(itemView)
+        val badgeView: TextView? = textViews.firstOrNull()
+        val titleView: TextView? = textViews.getOrNull(1) ?: textViews.firstOrNull()
+
+        private fun collectTextViews(root: View): List<TextView> {
+            val result = mutableListOf<TextView>()
+            if (root is TextView) {
+                result.add(root)
+            } else if (root is ViewGroup) {
+                for (i in 0 until root.childCount) {
+                    result.addAll(collectTextViews(root.getChildAt(i)))
+                }
+            }
+            return result
+        }
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ShortcutViewHolder {
@@ -34,6 +47,7 @@ class ShortcutAdapter(
         return ShortcutViewHolder(view)
     }
 
+    @Suppress("DEPRECATION")
     override fun onBindViewHolder(holder: ShortcutViewHolder, position: Int) {
         val item = items[position]
         val cleanName = item.name.trim()
@@ -43,19 +57,22 @@ class ShortcutAdapter(
             cleanName.uppercase()
         }
 
-        holder.tvBadge.text = badgeText
-        holder.tvTitle.text = cleanName
-
-        val bg = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.parseColor(badgeColors[position % badgeColors.size]))
+        holder.badgeView?.apply {
+            text = badgeText
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor(badgeColors[position % badgeColors.size]))
+            }
         }
-        holder.tvBadge.background = bg
+
+        if (holder.titleView !== holder.badgeView) {
+            holder.titleView?.text = cleanName
+        }
 
         holder.itemView.setOnClickListener { onClick(item) }
         holder.itemView.setOnLongClickListener {
-            val currentPos = holder.bindingAdapterPosition
-            if (currentPos != RecyclerView.NO_POSITION) {
+            val currentPos = holder.adapterPosition
+            if (currentPos != RecyclerView.NO_POSITION && currentPos < items.size) {
                 onLongClick(currentPos, items[currentPos])
             }
             true
