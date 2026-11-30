@@ -1,26 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HaloKids</string>
+
+    <string name="btn_home">Início</string>
+    <string name="btn_reload">Atualizar</string>
+    <string name="btn_stop">Parar</string>
+    <string name="btn_lock_now">Bloquear</string>
+    <string name="btn_parent">Pais</string>
+    <string name="hint_url_search">Pesquisar ou inserir endereço...</string>
+    <string name="btn_go">Ir</string>
+
+    <string name="home_welcome_title">Espaço Infantil Seguro</string>
+    <string name="home_favorites_title">Sites favoritos permitidos</string>
+    <string name="shield_active_format">Escudo ativo • %1$s%2$s</string>
+    <string name="shield_paused_format">Navegação em pausa • %1$s</string>
+    <string name="blocked_stats_format">Anúncios e pop-ups bloqueados: %1$d</string>
+
+    <string name="empty_favorites_title">Nenhum favorito configurado</string>
+    <string name="empty_favorites_desc">Os sites favoritos do seu filho aparecerão aqui. Abra as definições dos pais para adicionar os primeiros sites permitidos.</string>
+    <string name="btn_open_settings_from_empty">Adicionar favoritos (Definições)</string>
+
+    <string name="block_screen_title">Acesso bloqueado pelo HaloKids</string>
+    <string name="btn_back_home">Voltar ao início</string>
+    <string name="btn_unlock_plus_10">Desbloquear (+10 min)</string>
+    <string name="btn_unlock_screen">Desbloquear tela</string>
+    <string name="reason_keyword_blocked">Palavra-chave ou categoria não permitida: « %1$s »</string>
+    <string name="reason_whitelist_only">Este site não está na lista de favoritos permitidos pelos pais.</string>
+    <string name="reason_screen_time_over">Tempo de tela diário esgotado (%1$d min).</string>
+    <string name="reason_manual_lock">Tela bloqueada por um dos pais.</string>
+    <string name="reason_pause_active">A navegação está pausada pelos pais.</string>
+    <string name="reason_curfew_active">Acesso fechado: fora do horário permitido (%1$s – %2$s).</string>
+
+    <string name="dialog_settings_pin_title">Definições dos Pais</string>
+    <string name="dialog_settings_pin_msg">Insira o código PIN das definições:</string>
+    <string name="hint_settings_pin">PIN Definições (padrão: 1234)</string>
+    <string name="dialog_unlock_pin_title">Desbloquear tela</string>
+    <string name="dialog_unlock_pin_msg">Insira o código PIN de desbloqueio:</string>
+    <string name="hint_unlock_pin">PIN de desbloqueio</string>
+    <string name="btn_validate">Validar</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="btn_save">Guardar</string>
+    <string name="btn_close">Fechar</string>
+    <string name="btn_delete">Eliminar</string>
+    <string name="toast_wrong_pin">Código PIN incorreto</string>
+    <string name="toast_popup_blocked">Pop-up bloqueado pelo HaloKids</string>
+    <string name="toast_settings_saved">Definições HaloKids guardadas</string>
+    <string name="toast_screen_locked">Tela bloqueada</string>
+    <string name="dialog_delete_shortcut_title">Eliminar atalho?</string>
+    <string name="dialog_delete_shortcut_msg">Remover « %1$s » do ecrã inicial?</string>
+
     <string name="parent_settings_title">Área dos Pais HaloKids</string>
     <string name="section_protection">Segurança e filtragem</string>
     <string name="section_age_keywords">Idade e palavras bloqueadas</string>
-    <string name="section_screen_time">Tempo de tela e bloqueio</string>
+    <string name="section_screen_time">Tempo de tela, pausa e horário</string>
     <string name="section_shortcuts">Sites favoritos</string>
     <string name="section_pins">Dois PINs (Definições e Tela)</string>
     <string name="section_appearance_language">Tema, idioma e backup</string>
+
     <string name="sw_protection_enabled">Proteção global ativada</string>
     <string name="sw_block_ads">Bloquear anúncios e rastreadores</string>
     <string name="sw_block_popups">Bloquear pop-ups e redireções</string>
     <string name="sw_blur_instead_hide">Desfocar fora da idade (ou ocultar)</string>
     <string name="sw_whitelist_only">Permitir apenas favoritos</string>
     <string name="sw_show_url_bar">Mostrar barra de endereço</string>
-    <string name="sw_screen_time_enabled">Ativar limite de tempo de tela</string>
+
     <string name="label_age_group">Faixa etária permitida:</string>
+    <string name="label_keyword_search">Pesquisa rápida e eliminação:</string>
+    <string name="hint_search_keyword">Pesquisar palavra...</string>
+    <string name="label_keywords">Palavras bloqueadas (separadas por vírgula):</string>
+    <string name="hint_keywords">horror, gore, dragon ball, 16+...</string>
+
+    <string name="sw_pause_navigation">Colocar navegação em pausa</string>
+    <string name="sw_screen_time_enabled">Ativar limite de tempo de tela</string>
     <string name="label_hours">Horas</string>
     <string name="label_minutes">Minutos</string>
-    <string name="label_keywords">Palavras bloqueadas (separadas por vírgula):</string>
-    <string name="hint_search_keyword">Pesquisar palavra...</string>
-    <string name="hint_keywords">horror, gore, dragon ball, 16+...</string>
+    <string name="sw_curfew_enabled">Ativar horário permitido (recolher)</string>
+    <string name="label_curfew_start">Início permitido:</string>
+    <string name="label_curfew_end">Fim permitido:</string>
+
     <string name="hint_shortcut_name">Nome (ex: Desenhos)</string>
     <string name="hint_shortcut_url">Link (ex: https://dessinanime.cc/)</string>
     <string name="btn_add_shortcut">+ Adicionar favorito</string>
@@ -28,4 +85,8 @@
     <string name="hint_new_unlock_pin">PIN Desbloqueio (opcional)</string>
     <string name="btn_export_backup">Copiar backup</string>
     <string name="btn_import_backup">Restaurar</string>
+
+    <string name="theme_dark">Tema: Escuro</string>
+    <string name="theme_light">Tema: Claro</string>
+    <string name="theme_system">Tema: Sistema</string>
 </resources>
