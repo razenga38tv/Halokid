@@ -1,202 +1,225 @@
 package com.halokids.browser
 
 import android.net.Uri
-import org.json.JSONArray
 import java.text.Normalizer
 
 object AdAndContentFilter {
 
-    private val AD_DOMAINS = setOf(
+    private val adDomains = listOf(
         "doubleclick.net",
         "googlesyndication.com",
         "googleadservices.com",
-        "adservice.google.com",
-        "adnxs.com",
-        "adsrvr.org",
+        "adservice.google.",
         "taboola.com",
         "outbrain.com",
         "criteo.com",
-        "pubmatic.com",
         "rubiconproject.com",
+        "pubmatic.com",
         "openx.net",
-        "popads.net",
-        "popcash.net",
+        "adsrvr.org",
+        "moatads.com",
+        "zedo.com",
         "propellerads.com",
+        "popads.net",
         "exoclick.com",
         "juicyads.com",
         "trafficjunky.com",
-        "adsterra.com",
-        "monetag.com",
-        "hilltopads.net",
-        "clickadu.com",
-        "mgid.com",
         "revcontent.com",
-        "scorecardresearch.com",
-        "hotjar.com",
-        "bidvertiser.com",
-        "ero-advertising.com",
-        "plugrush.com",
-        "adcash.com",
-        "trafficstars.com",
-        "realsrv.com",
-        "tsyndicate.com"
+        "mgid.com"
     )
 
-    fun normalizeCompact(input: String): String {
-        val noDiacritics = Normalizer.normalize(input.lowercase(), Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-        return noDiacritics.replace(Regex("[^a-z0-9+]"), "")
-    }
-
     fun isAdUrl(url: String): Boolean {
-        val host = Uri.parse(url).host?.lowercase() ?: return false
-        return AD_DOMAINS.any { domain -> host == domain || host.endsWith(".$domain") }
+        val lower = url.lowercase()
+        return adDomains.any { lower.contains(it) }
     }
 
     fun isUrlAllowedByWhitelist(url: String, shortcuts: List<ShortcutItem>): Boolean {
-        val targetHost = Uri.parse(url).host?.lowercase()?.removePrefix("www.") ?: return false
-        return shortcuts.any { sc ->
-            val allowedHost = Uri.parse(sc.url).host?.lowercase()?.removePrefix("www.") ?: ""
-            allowedHost.isNotEmpty() && (targetHost == allowedHost || targetHost.endsWith(".$allowedHost"))
+        val allowedHosts = mutableSetOf(
+            "qwantjunior.com",
+            "www.qwantjunior.com",
+            "vikidia.org",
+            "fr.vikidia.org",
+            "lumni.fr",
+            "www.lumni.fr"
+        )
+        for (s in shortcuts) {
+            val host = Uri.parse(s.url).host?.lowercase()
+            if (!host.isNullOrBlank()) {
+                allowedHosts.add(host)
+                allowedHosts.add(host.removePrefix("www."))
+            }
         }
+        val targetHost = Uri.parse(url).host?.lowercase()?.removePrefix("www.") ?: return false
+        return allowedHosts.any { targetHost == it || targetHost.endsWith(".$it") }
+    }
+
+    fun normalizeForMatch(raw: String): String {
+        val decomposed = Normalizer.normalize(raw.lowercase(), Normalizer.Form.NFD)
+        val withoutAccents = decomposed.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        return withoutAccents
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+    }
+
+    fun findMatchingKeyword(text: String, keywords: List<String>): String? {
+        val normalizedText = " ${normalizeForMatch(text)} "
+        if (normalizedText.isBlank()) return null
+        for (kw in keywords) {
+            val cleanKw = normalizeForMatch(kw)
+            if (cleanKw.isEmpty()) continue
+            if (normalizedText.contains(" $cleanKw ") || normalizedText.contains(cleanKw)) {
+                return kw
+            }
+        }
+        return null
     }
 
     fun buildInjectionScript(config: HaloConfig): String {
         if (!config.protectionEnabled) return ""
-        val rawKwArray = JSONArray()
-        val normKwArray = JSONArray()
-        config.keywords.forEach { kw ->
-            val low = kw.trim().lowercase()
-            if (low.isNotEmpty()) {
-                rawKwArray.put(low)
-                val compact = normalizeCompact(low)
-                if (compact.isNotEmpty()) normKwArray.put(compact)
-            }
+
+        val cleanKeywords = config.keywords
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+        if (cleanKeywords.isEmpty()) return ""
+
+        val jsKeywords = cleanKeywords.joinToString(",") { kw ->
+            val escaped = kw.replace("\\", "\\\\").replace("'", "\\'")
+            "'$escaped'"
         }
-        val blurMode = config.blurInsteadOfHide
-        val blockPopups = config.blockPopups
-        val blockAds = config.blockAds
+
+        val mode = if (config.blurInsteadOfHide) "blur" else "hide"
 
         return """
             (function() {
-                if (window.__haloKidsInjected) return;
-                window.__haloKidsInjected = true;
+                if (window.__haloFilterInstalled) {
+                    window.__haloRunScan && window.__haloRunScan();
+                    return;
+                }
+                window.__haloFilterInstalled = true;
 
-                const keywords = $rawKwArray;
-                const normKeywords = $normKwArray;
-                const blurMode = $blurMode;
-                const blockPopups = $blockPopups;
-                const blockAds = $blockAds;
+                const rawKeywords = [$jsKeywords];
+                const filterMode = '$mode';
 
-                function compactText(str) {
+                function norm(str) {
                     if (!str) return '';
                     return str
+                        .toString()
                         .toLowerCase()
                         .normalize('NFD')
                         .replace(/[\u0300-\u036f]/g, '')
-                        .replace(/[^a-z0-9+]/g, '');
+                        .replace(/[^a-z0-9]+/g, ' ')
+                        .trim()
+                        .replace(/\s+/g, ' ');
                 }
 
-                if (blockPopups) {
-                    window.open = function() {
-                        console.log('[HaloKids] Pop-up bloquée');
-                        return null;
-                    };
-                    window.onbeforeunload = null;
-                    window.alert = function() { return true; };
-                    window.confirm = function() { return false; };
-                    try {
-                        const origPushState = history.pushState;
-                        history.pushState = function() {
-                            return origPushState.apply(this, arguments);
-                        };
-                    } catch (e) {}
-                }
+                const normKeywords = rawKeywords
+                    .map(k => ({ raw: k, norm: norm(k) }))
+                    .filter(k => k.norm.length > 0);
 
-                function hideAdElements() {
-                    if (!blockAds) return;
-                    const adSelectors = [
-                        'iframe[src*="ads"]',
-                        'iframe[src*="doubleclick"]',
-                        'iframe[src*="pop"]',
-                        'div[id*="ad-"]',
-                        'div[class*="ad-banner"]',
-                        'div[class*="popup"]',
-                        'div[id*="popup"]',
-                        'div[class*="overlay-ad"]',
-                        'ins.adsbygoogle'
-                    ];
-                    adSelectors.forEach(sel => {
-                        document.querySelectorAll(sel).forEach(el => {
-                            el.style.setProperty('display', 'none', 'important');
-                            el.style.setProperty('pointer-events', 'none', 'important');
-                        });
-                    });
-
-                    document.querySelectorAll('div, a, section').forEach(el => {
-                        const style = window.getComputedStyle(el);
-                        const z = parseInt(style.zIndex || '0', 10);
-                        const opacity = parseFloat(style.opacity || '1');
-                        const rect = el.getBoundingClientRect();
-                        if ((style.position === 'fixed' || style.position === 'absolute') && z >= 999) {
-                            if (opacity < 0.25 || (rect.width > window.innerWidth * 0.8 && rect.height > window.innerHeight * 0.5 && !(el.querySelector('video')))) {
-                                if (!el.dataset.haloOverlayCleaned) {
-                                    el.dataset.haloOverlayCleaned = '1';
-                                    el.style.setProperty('display', 'none', 'important');
-                                }
-                            }
+                function matchKeyword(str) {
+                    const nStr = ' ' + norm(str) + ' ';
+                    if (nStr.trim().length === 0) return null;
+                    for (let i = 0; i < normKeywords.length; i++) {
+                        const item = normKeywords[i];
+                        if (nStr.indexOf(' ' + item.norm + ' ') !== -1 || nStr.indexOf(item.norm) !== -1) {
+                            return item.raw;
                         }
-                    });
-                }
-
-                function matchesKeyword(rawStr, compactStr) {
-                    for (let i = 0; i < keywords.length; i++) {
-                        const kw = keywords[i];
-                        if (kw && rawStr.includes(kw)) return kw;
-                    }
-                    for (let j = 0; j < normKeywords.length; j++) {
-                        const nkw = normKeywords[j];
-                        if (nkw && compactStr.includes(nkw)) return nkw;
                     }
                     return null;
                 }
 
-                function filterAgeContent() {
-                    if ((!keywords || keywords.length === 0) && (!normKeywords || normKeywords.length === 0)) return;
+                function applyRestriction(el) {
+                    if (!el || el.dataset.haloRestricted === '1') return;
+                    el.dataset.haloRestricted = '1';
+                    if (filterMode === 'blur') {
+                        el.style.filter = 'blur(14px)';
+                        el.style.webkitFilter = 'blur(14px)';
+                        el.style.transition = 'filter 0.2s ease';
+                    } else {
+                        el.style.display = 'none';
+                        el.style.visibility = 'hidden';
+                    }
+                }
 
-                    const cards = document.querySelectorAll('a, article, div[class*="card"], div[class*="item"], div[class*="movie"], div[class*="anime"], li');
-                    cards.forEach(el => {
-                        if (el.dataset.haloChecked === '1') return;
-                        const text = (el.innerText || '').toLowerCase();
-                        const aria = (el.getAttribute('title') || el.getAttribute('aria-label') || '').toLowerCase();
-                        const combined = text + ' ' + aria;
+                function checkPageUrlAndTitle() {
+                    const currentInfo = [
+                        window.location.href || '',
+                        document.title || ''
+                    ].join(' ');
+                    const hit = matchKeyword(currentInfo);
+                    if (hit && window.HaloBridge && window.HaloBridge.onPageBlocked) {
+                        window.HaloBridge.onPageBlocked(hit);
+                        return true;
+                    }
+                    return false;
+                }
 
-                        if (combined.trim().length > 0 && combined.length < 400) {
-                            const hit = matchesKeyword(combined, compactText(combined));
-                            if (hit) {
-                                el.dataset.haloChecked = '1';
-                                if (blurMode) {
-                                    el.style.setProperty('filter', 'blur(14px)', 'important');
-                                    el.style.setProperty('pointer-events', 'none', 'important');
-                                    el.style.setProperty('opacity', '0.45', 'important');
-                                } else {
-                                    el.style.setProperty('display', 'none', 'important');
-                                }
-                            }
+                function scanNode(root) {
+                    if (!root) return;
+                    if (checkPageUrlAndTitle()) return;
+
+                    const selector = 'article, section, li, .card, .item, .episode, .anime, a, h1, h2, h3, h4, p, span, video, iframe, img';
+                    const nodes = root.querySelectorAll ? root.querySelectorAll(selector) : [];
+                    for (let i = 0; i < nodes.length; i++) {
+                        const node = nodes[i];
+                        const combined = [
+                            node.innerText || '',
+                            node.textContent || '',
+                            node.alt || '',
+                            node.title || '',
+                            node.getAttribute ? (node.getAttribute('aria-label') || '') : '',
+                            node.getAttribute ? (node.getAttribute('href') || '') : '',
+                            node.getAttribute ? (node.getAttribute('src') || '') : ''
+                        ].join(' ');
+
+                        if (matchKeyword(combined)) {
+                            const target = node.closest
+                                ? (node.closest('article, .card, .item, .episode, .anime, li') || node)
+                                : node;
+                            applyRestriction(target);
                         }
-                    });
+                    }
                 }
 
-                function runAll() {
-                    hideAdElements();
-                    filterAgeContent();
-                }
+                window.__haloRunScan = function() {
+                    scanNode(document.body || document.documentElement);
+                };
 
-                runAll();
-                const observer = new MutationObserver(() => runAll());
-                if (document.body) {
-                    observer.observe(document.body, { childList: true, subtree: true });
-                }
+                window.__haloRunScan();
+
+                const observer = new MutationObserver(function(mutations) {
+                    let shouldScan = false;
+                    for (let i = 0; i < mutations.length; i++) {
+                        if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+                            shouldScan = true;
+                            break;
+                        }
+                    }
+                    if (shouldScan) {
+                        window.__haloRunScan();
+                    }
+                });
+
+                observer.observe(document.documentElement, {
+                    childList: true,
+                    subtree: true
+                });
+
+                setInterval(function() {
+                    window.__haloRunScan();
+                }, 1500);
+
+                let lastUrl = window.location.href;
+                setInterval(function() {
+                    if (window.location.href !== lastUrl) {
+                        lastUrl = window.location.href;
+                        checkPageUrlAndTitle();
+                        window.__haloRunScan();
+                    }
+                }, 700);
             })();
         """.trimIndent()
     }
