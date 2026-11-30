@@ -6,50 +6,39 @@
     android:orientation="vertical"
     android:background="@color/bg_dark">
 
-    <!-- BARRE SUPÉRIEURE -->
+    <!-- BARRE SUPÉRIEURE ÉPURÉE AVEC ICÔNES UNIVERSELLES -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:padding="8dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
         android:background="@color/surface_dark">
 
-        <com.google.android.material.button.MaterialButton
+        <ImageButton
             android:id="@+id/btnHome"
-            android:layout_width="wrap_content"
+            android:layout_width="40dp"
             android:layout_height="40dp"
-            android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="@string/btn_home"
-            android:textSize="12sp"
-            app:backgroundTint="@color/card_dark"
-            android:textColor="@color/text_primary" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnReloadStop"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:minWidth="0dp"
-            android:layout_marginStart="6dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="@string/btn_reload"
-            android:textSize="12sp"
-            app:backgroundTint="@color/card_dark"
-            android:textColor="@color/text_primary" />
+            android:background="@drawable/bg_url_input"
+            android:contentDescription="@string/btn_home"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_home_symbol"
+            app:tint="@color/text_primary" />
 
         <ImageButton
-            android:id="@+id/btnToggleSearch"
+            android:id="@+id/btnReloadStop"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_marginStart="6dp"
             android:background="@drawable/bg_url_input"
-            android:contentDescription="@string/hint_url_search"
+            android:contentDescription="@string/btn_reload"
             android:padding="8dp"
             android:scaleType="centerInside"
-            android:src="@android:drawable/ic_menu_search"
+            android:src="@drawable/ic_reload_symbol"
             app:tint="@color/text_primary" />
 
         <TextView
@@ -57,27 +46,27 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="8dp"
+            android:gravity="center"
             android:text="@string/app_name"
             android:textColor="@color/teal_light"
             android:textSize="12sp"
             android:textStyle="bold"
-            android:maxLines="2"
+            android:singleLine="true"
             android:ellipsize="end" />
 
-        <com.google.android.material.button.MaterialButton
+        <ImageButton
             android:id="@+id/btnLockNow"
-            android:layout_width="wrap_content"
+            android:layout_width="40dp"
             android:layout_height="40dp"
-            android:minWidth="0dp"
             android:layout_marginEnd="6dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="9dp"
-            android:text="@string/btn_lock_now"
-            android:textSize="11sp"
-            app:backgroundTint="@color/danger_red"
-            android:textColor="#FFFFFF" />
+            android:background="@drawable/bg_url_input"
+            android:contentDescription="@string/btn_lock_now"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_lock_symbol"
+            app:tint="@color/danger_red" />
 
         <ImageButton
             android:id="@+id/btnParent"
@@ -87,30 +76,30 @@
             android:contentDescription="@string/btn_parent"
             android:padding="8dp"
             android:scaleType="centerInside"
-            android:src="@android:drawable/ic_menu_preferences"
+            android:src="@drawable/ic_gear_symbol"
             app:tint="@color/teal_primary" />
     </LinearLayout>
 
-    <!-- BARRE D'ADRESSE / RECHERCHE -->
+    <!-- BARRE D'ADRESSE / RECHERCHE AVEC LOUPE À DROITE -->
     <LinearLayout
         android:id="@+id/urlBarContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
         android:paddingBottom="8dp"
         android:background="@color/surface_dark">
 
         <EditText
             android:id="@+id/etUrl"
             android:layout_width="0dp"
-            android:layout_height="42dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:background="@drawable/bg_url_input"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
             android:singleLine="true"
             android:imeOptions="actionGo"
             android:inputType="textUri"
@@ -119,18 +108,17 @@
             android:textSize="13sp"
             android:hint="@string/hint_url_search" />
 
-        <com.google.android.material.button.MaterialButton
+        <ImageButton
             android:id="@+id/btnGo"
-            android:layout_width="wrap_content"
-            android:layout_height="42dp"
-            android:minWidth="0dp"
-            android:layout_marginStart="6dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/btn_go"
-            android:textSize="12sp"
-            app:backgroundTint="@color/coral_accent"
-            android:textColor="#FFFFFF" />
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_url_input"
+            android:contentDescription="@string/btn_go"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_search_symbol"
+            app:tint="@color/coral_accent" />
     </LinearLayout>
 
     <ProgressBar
