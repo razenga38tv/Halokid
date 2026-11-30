@@ -289,16 +289,6 @@ class MainActivity : AppCompatActivity() {
                         return true
                     }
                 }
-                val matchedKw = if (config.protectionEnabled) {
-                    AdAndContentFilter.findMatchingKeyword(targetUrl, config.keywords)
-                } else {
-                    null
-                }
-                if (matchedKw != null) {
-                    incrementBlockedCount()
-                    showBlockedPage(getString(R.string.reason_keyword_blocked, matchedKw))
-                    return true
-                }
                 if (config.protectionEnabled && config.whitelistOnly && !AdAndContentFilter.isUrlAllowedByWhitelist(targetUrl, config.shortcuts)) {
                     showBlockedPage(getString(R.string.reason_whitelist_only))
                     return true
