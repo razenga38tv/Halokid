@@ -971,7 +971,7 @@ class MainActivity : AppCompatActivity() {
             body.visibility = if (expanded) View.VISIBLE else View.GONE
             if (titleTv != null && rawTitle.isNotEmpty()) {
                 val arrow = if (expanded) "▾" else "▸"
-                titleTv.text = "$arrow$rawTitle"
+                titleTv.text = "$arrow  $rawTitle"
             }
         }
 
@@ -999,4 +999,245 @@ class MainActivity : AppCompatActivity() {
         val swWhitelist = view.findViewById<SwitchMaterial>(R.id.swWhitelistOnly)
         val swUrlBar = view.findViewById<SwitchMaterial>(R.id.swShowUrlBar)
         val spinnerAge = view.findViewById<Spinner>(R.id.spinnerAge)
-        val etSearchKeyword = view.findViewById<EditText>(R.id.
+        val etSearchKeyword = view.findViewById<EditText>(R.id.etSearchKeyword)
+        val btnDeleteMatchedKeyword = view.findViewById<Button>(R.id.btnDeleteMatchedKeyword)
+        val tvKeywordMatchPreview = view.findViewById<TextView>(R.id.tvKeywordMatchPreview)
+        val etKeywords = view.findViewById<EditText>(R.id.etKeywords)
+        val swPauseNavigation = view.findViewById<SwitchMaterial>(R.id.swPauseNavigation)
+        val swScreenTimeEnabled = view.findViewById<SwitchMaterial>(R.id.swScreenTimeEnabled)
+        val npScreenHours = view.findViewById<NumberPicker>(R.id.npScreenHours)
+        val npScreenMinutes = view.findViewById<NumberPicker>(R.id.npScreenMinutes)
+        val swCurfewEnabled = view.findViewById<SwitchMaterial>(R.id.swCurfewEnabled)
+        val btnCurfewStart = view.findViewById<Button>(R.id.btnCurfewStart)
+        val btnCurfewEnd = view.findViewById<Button>(R.id.btnCurfewEnd)
+        val etNewShortcutName = view.findViewById<EditText>(R.id.etNewShortcutName)
+        val etNewShortcutUrl = view.findViewById<EditText>(R.id.etNewShortcutUrl)
+        val btnAddShortcut = view.findViewById<Button>(R.id.btnAddShortcut)
+        val etNewPin = view.findViewById<EditText>(R.id.etNewPin)
+        val etUnlockPin = view.findViewById<EditText>(R.id.etUnlockPin)
+        val spinnerTheme = view.findViewById<Spinner>(R.id.spinnerTheme)
+        val spinnerLanguage = view.findViewById<Spinner>(R.id.spinnerLanguage)
+        val btnExport = view.findViewById<Button>(R.id.btnExportBackup)
+        val btnImport = view.findViewById<Button>(R.id.btnImportBackup)
+
+        swProtection.isChecked = config.protectionEnabled
+        swAds.isChecked = config.blockAds
+        swPopups.isChecked = config.blockPopups
+        swBlur.isChecked = config.blurInsteadOfHide
+        swWhitelist.isChecked = config.whitelistOnly
+        swUrlBar.isChecked = config.showUrlBar
+        swPauseNavigation.isChecked = config.navigationPaused
+        swScreenTimeEnabled.isChecked = config.screenTimeEnabled
+        swCurfewEnabled.isChecked = config.curfewEnabled
+
+        var selectedCurfewStart = config.curfewStartMinutes
+        var selectedCurfewEnd = config.curfewEndMinutes
+        btnCurfewStart.text = "${getString(R.string.label_curfew_start)}\n${formatMinutesAsClock(selectedCurfewStart)}"
+        btnCurfewEnd.text = "${getString(R.string.label_curfew_end)}\n${formatMinutesAsClock(selectedCurfewEnd)}"
+
+        btnCurfewStart.setOnClickListener {
+            TimePickerDialog(this, { _, hour, minute ->
+                selectedCurfewStart = hour * 60 + minute
+                btnCurfewStart.text = "${getString(R.string.label_curfew_start)}\n${formatMinutesAsClock(selectedCurfewStart)}"
+            }, selectedCurfewStart / 60, selectedCurfewStart % 60, true).show()
+        }
+
+        btnCurfewEnd.setOnClickListener {
+            TimePickerDialog(this, { _, hour, minute ->
+                selectedCurfewEnd = hour * 60 + minute
+                btnCurfewEnd.text = "${getString(R.string.label_curfew_end)}\n${formatMinutesAsClock(selectedCurfewEnd)}"
+            }, selectedCurfewEnd / 60, selectedCurfewEnd % 60, true).show()
+        }
+
+        npScreenHours.minValue = 0
+        npScreenHours.maxValue = 12
+        npScreenHours.wrapSelectorWheel = false
+        npScreenHours.value = (config.dailyLimitMinutes / 60).coerceIn(0, 12)
+
+        npScreenMinutes.minValue = 0
+        npScreenMinutes.maxValue = 59
+        npScreenMinutes.wrapSelectorWheel = true
+        npScreenMinutes.value = (config.dailyLimitMinutes % 60).coerceIn(0, 59)
+
+        spinnerAge.adapter = createThemedSpinnerAdapter(HaloConfig.AGE_LABELS)
+        spinnerAge.setSelection(config.ageGroupIndex)
+
+        var lastSelectedAge = config.ageGroupIndex
+        spinnerAge.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) {
+                if (position != lastSelectedAge) {
+                    lastSelectedAge = position
+                    etKeywords.setText(HaloConfig.defaultKeywordsForAge(position).joinToString(", "))
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        etKeywords.setText(config.keywords.joinToString(", "))
+
+        fun currentKeywordsList(): MutableList<String> {
+            return etKeywords.text.toString()
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toMutableList()
+        }
+
+        fun updateKeywordSearchPreview() {
+            val query = etSearchKeyword.text.toString().trim().lowercase()
+            val list = currentKeywordsList()
+            if (query.isEmpty()) {
+                tvKeywordMatchPreview.text = "(${list.size})"
+                return
+            }
+            val matches = list.filter { it.lowercase().contains(query) }
+            tvKeywordMatchPreview.text = if (matches.isEmpty()) {
+                "0"
+            } else {
+                "(${matches.size}) ${matches.take(8).joinToString(", ")}"
+            }
+        }
+
+        updateKeywordSearchPreview()
+
+        etSearchKeyword.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                updateKeywordSearchPreview()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        btnDeleteMatchedKeyword.setOnClickListener {
+            val query = etSearchKeyword.text.toString().trim().lowercase()
+            if (query.isEmpty()) return@setOnClickListener
+            val list = currentKeywordsList()
+            val removed = list.filter { it.lowercase().contains(query) }
+            if (removed.isEmpty()) return@setOnClickListener
+            list.removeAll { it.lowercase().contains(query) }
+            etKeywords.setText(list.joinToString(", "))
+            updateKeywordSearchPreview()
+            Toast.makeText(this, "- ${removed.joinToString(", ")}", Toast.LENGTH_SHORT).show()
+        }
+
+        val themeKeys = listOf("dark", "light", "system")
+        val themeLabels = listOf(
+            getString(R.string.theme_dark),
+            getString(R.string.theme_light),
+            getString(R.string.theme_system)
+        )
+        spinnerTheme.adapter = createThemedSpinnerAdapter(themeLabels)
+        spinnerTheme.setSelection(themeKeys.indexOf(config.themeMode).coerceAtLeast(0))
+
+        val langKeys = HaloConfig.SUPPORTED_LANGUAGES.map { it.first }
+        val langLabels = HaloConfig.SUPPORTED_LANGUAGES.map { it.second }
+        spinnerLanguage.adapter = createThemedSpinnerAdapter(langLabels)
+        val currentLangKey = config.languageCode.ifBlank { "system" }
+        spinnerLanguage.setSelection(langKeys.indexOf(currentLangKey).coerceAtLeast(0))
+
+        val currentShortcuts = config.shortcuts.toMutableList()
+        btnAddShortcut.setOnClickListener {
+            val name = etNewShortcutName.text.toString().trim()
+            var url = etNewShortcutUrl.text.toString().trim()
+            if (name.isNotEmpty() && url.isNotEmpty()) {
+                if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                    url = "https://$url"
+                }
+                val newItem = ShortcutItem(name, url)
+                currentShortcuts.add(newItem)
+                config = config.copy(shortcuts = currentShortcuts.toList())
+                settingsManager.saveConfig(config)
+                refreshUiFromConfig()
+                etNewShortcutName.setText("")
+                etNewShortcutUrl.setText("")
+                Toast.makeText(this, "+ $name", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnExport.setOnClickListener {
+            val json = settingsManager.toJsonString(config)
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("HaloKids Backup", json))
+            Toast.makeText(this, getString(R.string.btn_export_backup), Toast.LENGTH_SHORT).show()
+        }
+
+        btnImport.setOnClickListener {
+            val importInput = EditText(this).apply {
+                hint = "JSON"
+                minLines = 3
+            }
+            AlertDialog.Builder(this)
+                .setTitle(getString(R.string.btn_import_backup))
+                .setView(importInput)
+                .setPositiveButton(getString(R.string.btn_import_backup)) { _, _ ->
+                    val pasted = importInput.text.toString().trim()
+                    if (pasted.isNotEmpty()) {
+                        config = settingsManager.parseJson(pasted)
+                        settingsManager.saveConfig(config)
+                        applyThemeAndLocale(config.themeMode, config.languageCode)
+                        window.decorView.post { recreate() }
+                    }
+                }
+                .setNegativeButton(getString(R.string.btn_cancel), null)
+                .show()
+        }
+
+        AlertDialog.Builder(this)
+            .setView(view)
+            .setPositiveButton(getString(R.string.btn_save)) { _, _ ->
+                val parsedKeywords = etKeywords.text.toString()
+                    .split(",")
+                    .map { it.trim().lowercase() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+
+                val newSettingsPin = etNewPin.text.toString().trim()
+                val updatedSettingsPin = if (newSettingsPin.length >= 4) newSettingsPin else config.settingsPin
+
+                val newUnlockPin = etUnlockPin.text.toString().trim()
+                val updatedUnlockPin = if (newUnlockPin.length >= 4) newUnlockPin else config.unlockPin
+
+                val totalMinutes = (npScreenHours.value * 60 + npScreenMinutes.value).coerceAtLeast(5)
+                val selectedTheme = themeKeys.getOrElse(spinnerTheme.selectedItemPosition) { "dark" }
+                val selectedLang = langKeys.getOrElse(spinnerLanguage.selectedItemPosition) { "system" }
+                val languageChanged = selectedLang != config.languageCode
+                val themeChanged = selectedTheme != config.themeMode
+
+                config = config.copy(
+                    settingsPin = updatedSettingsPin,
+                    unlockPin = updatedUnlockPin,
+                    ageGroupIndex = spinnerAge.selectedItemPosition,
+                    protectionEnabled = swProtection.isChecked,
+                    blockAds = swAds.isChecked,
+                    blockPopups = swPopups.isChecked,
+                    blurInsteadOfHide = swBlur.isChecked,
+                    whitelistOnly = swWhitelist.isChecked,
+                    showUrlBar = swUrlBar.isChecked,
+                    navigationPaused = swPauseNavigation.isChecked,
+                    screenTimeEnabled = swScreenTimeEnabled.isChecked,
+                    dailyLimitMinutes = totalMinutes,
+                    curfewEnabled = swCurfewEnabled.isChecked,
+                    curfewStartMinutes = selectedCurfewStart,
+                    curfewEndMinutes = selectedCurfewEnd,
+                    themeMode = selectedTheme,
+                    languageCode = selectedLang,
+                    keywords = parsedKeywords,
+                    shortcuts = currentShortcuts.toList()
+                )
+                settingsManager.saveConfig(config)
+                refreshUiFromConfig()
+                checkAccessRestrictionsOnStart()
+
+                Toast.makeText(this, getString(R.string.toast_settings_saved), Toast.LENGTH_SHORT).show()
+
+                if (languageChanged || themeChanged) {
+                    applyThemeAndLocale(config.themeMode, config.languageCode)
+                    window.decorView.post { recreate() }
+                } else if (webView.visibility == View.VISIBLE) {
+                    webView.reload()
+                }
+            }
+            .setNegativeButton(getString(R.string.btn_close), null)
+            .show()
+    }
+}
