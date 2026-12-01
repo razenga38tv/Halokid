@@ -310,31 +310,46 @@ class MainActivity : AppCompatActivity() {
         btnBackHomeFromBlock = findViewById(R.id.btnBackHomeFromBlock)
     }
 
+    private fun refreshWebViewSurface() {
+        (webView.parent as? ViewGroup)?.requestLayout()
+        (webView.parent as? ViewGroup)?.invalidate()
+        webView.requestLayout()
+        webView.invalidate()
+        webView.post {
+            webView.requestLayout()
+            webView.invalidate()
+            webView.postInvalidateOnAnimation()
+        }
+    }
+
     private fun setupSmartHeader() {
         webView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
             if (webView.visibility != View.VISIBLE || isScreenLocked) return@setOnScrollChangeListener
             val dy = scrollY - oldScrollY
-            if (scrollY <= 24 || dy < -28) {
-                showSmartHeader()
-            } else if (dy > 28 && scrollY > 140) {
-                hideSmartHeader()
+            if (scrollY <= 16 || dy < -20) {
+                if (isHeaderHidden) {
+                    showSmartHeader()
+                }
+            } else if (dy > 20 && scrollY > 100) {
+                if (!isHeaderHidden) {
+                    hideSmartHeader()
+                }
             }
         }
     }
 
     private fun hideSmartHeader() {
-        if (isHeaderHidden) return
         isHeaderHidden = true
         topHeaderContainer?.visibility = View.GONE
         urlBarContainer.visibility = View.GONE
-        webView.postInvalidateOnAnimation()
+        refreshWebViewSurface()
     }
 
     private fun showSmartHeader() {
         isHeaderHidden = false
         topHeaderContainer?.visibility = View.VISIBLE
         urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
-        webView.postInvalidateOnAnimation()
+        refreshWebViewSurface()
     }
 
     private fun setupResponsiveGrid() {
@@ -641,6 +656,7 @@ class MainActivity : AppCompatActivity() {
         webView.resumeTimers()
         etUrl.setText(formattedUrl)
         webView.loadUrl(formattedUrl)
+        refreshWebViewSurface()
     }
 
     private fun showHome() {
@@ -667,6 +683,7 @@ class MainActivity : AppCompatActivity() {
             webView.visibility = View.VISIBLE
             webView.onResume()
             refreshUiFromConfig()
+            refreshWebViewSurface()
         } else {
             showHome()
         }
