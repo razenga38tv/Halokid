@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -43,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var settingsManager: SettingsManager
     private lateinit var config: HaloConfig
 
+    private var topHeaderContainer: View? = null
     private lateinit var btnHome: ImageButton
     private lateinit var btnReloadStop: ImageButton
     private lateinit var tvShieldStatus: TextView
@@ -66,6 +68,8 @@ class MainActivity : AppCompatActivity() {
     private var blockedCounter = 0
     private val timerHandler = Handler(Looper.getMainLooper())
     private var isScreenLocked = false
+    private var wasBrowsingBeforeLock = false
+    private var isHeaderHidden = false
     private var isPageLoading = false
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -94,6 +98,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         settingsManager = SettingsManager(this)
         config = settingsManager.loadConfig()
+        ensureDefaultLearningShortcut()
         applyThemeAndLocale(config.themeMode, config.languageCode)
 
         super.onCreate(savedInstanceState)
@@ -126,6 +131,7 @@ class MainActivity : AppCompatActivity() {
         setupFullscreenContainer()
         setupResponsiveGrid()
         setupWebView()
+        setupSmartHeader()
         setupListeners()
         refreshUiFromConfig()
         checkAccessRestrictionsOnStart()
@@ -143,6 +149,7 @@ class MainActivity : AppCompatActivity() {
                         promptUnlockPin()
                     }
                 } else if (webView.visibility == View.VISIBLE && webView.canGoBack()) {
+                    showSmartHeader()
                     webView.goBack()
                 } else if (webView.visibility == View.VISIBLE) {
                     showHome()
@@ -151,6 +158,22 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    private fun ensureDefaultLearningShortcut() {
+        val prefs = getSharedPreferences("halokids_internal_flags", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("learning_shortcut_seeded", false)) return
+        prefs.edit().putBoolean("learning_shortcut_seeded", true).apply()
+
+        val learningUrl = "https://lecoinapprentissage.netlify.app/"
+        val alreadyPresent = config.shortcuts.any {
+            it.url.trimEnd('/').equals(learningUrl.trimEnd('/'), ignoreCase = true)
+        }
+        if (!alreadyPresent) {
+            val updated = listOf(ShortcutItem("Le coin d'apprentissage", learningUrl)) + config.shortcuts
+            config = config.copy(shortcuts = updated)
+            settingsManager.saveConfig(config)
+        }
     }
 
     override fun onResume() {
@@ -233,10 +256,11 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setDefaultNightMode(nightMode)
         }
 
-        val locales = if (languageCode == "system") {
+        val effectiveLang = languageCode.ifBlank { "system" }
+        val locales = if (effectiveLang == "system") {
             LocaleListCompat.getEmptyLocaleList()
         } else {
-            LocaleListCompat.forLanguageTags(languageCode)
+            LocaleListCompat.forLanguageTags(effectiveLang)
         }
         if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != locales.toLanguageTags()) {
             AppCompatDelegate.setApplicationLocales(locales)
@@ -270,6 +294,7 @@ class MainActivity : AppCompatActivity() {
         tvShieldStatus = findViewById(R.id.tvShieldStatus)
         btnLockNow = findViewById(R.id.btnLockNow)
         btnParent = findViewById(R.id.btnParent)
+        topHeaderContainer = btnHome.parent as? View
         urlBarContainer = findViewById(R.id.urlBarContainer)
         etUrl = findViewById(R.id.etUrl)
         btnGo = findViewById(R.id.btnGo)
@@ -283,6 +308,32 @@ class MainActivity : AppCompatActivity() {
         blockedOverlay = findViewById(R.id.blockedOverlay)
         tvBlockReason = findViewById(R.id.tvBlockReason)
         btnBackHomeFromBlock = findViewById(R.id.btnBackHomeFromBlock)
+    }
+
+    private fun setupSmartHeader() {
+        webView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+            if (webView.visibility != View.VISIBLE || isScreenLocked) return@setOnScrollChangeListener
+            val dy = scrollY - oldScrollY
+            if (scrollY <= 20 || dy < -18) {
+                showSmartHeader()
+            } else if (dy > 24 && scrollY > 120) {
+                hideSmartHeader()
+            }
+        }
+    }
+
+    private fun hideSmartHeader() {
+        if (isHeaderHidden) return
+        isHeaderHidden = true
+        topHeaderContainer?.visibility = View.GONE
+        urlBarContainer.visibility = View.GONE
+    }
+
+    private fun showSmartHeader() {
+        if (!isHeaderHidden && topHeaderContainer?.visibility == View.VISIBLE) return
+        isHeaderHidden = false
+        topHeaderContainer?.visibility = View.VISIBLE
+        urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
     }
 
     private fun setupResponsiveGrid() {
@@ -432,6 +483,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 exitVideoFullscreen()
+                showSmartHeader()
                 isPageLoading = true
                 btnReloadStop.contentDescription = getString(R.string.btn_stop)
                 if (url != null) etUrl.setText(url)
@@ -553,6 +605,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         exitVideoFullscreen()
+        showSmartHeader()
         val formattedUrl = when {
             input.startsWith("http://") || input.startsWith("https://") -> input
             input.contains(".") && !input.contains(" ") -> "https://$input"
@@ -573,6 +626,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showHome() {
         exitVideoFullscreen()
+        showSmartHeader()
+        wasBrowsingBeforeLock = false
         webView.stopLoading()
         isPageLoading = false
         progressBar.visibility = View.GONE
@@ -584,8 +639,24 @@ class MainActivity : AppCompatActivity() {
         refreshUiFromConfig()
     }
 
+    private fun resumeActiveSessionAfterUnlock() {
+        showSmartHeader()
+        if (wasBrowsingBeforeLock && !webView.url.isNullOrBlank()) {
+            wasBrowsingBeforeLock = false
+            blockedOverlay.visibility = View.GONE
+            homeContainer.visibility = View.GONE
+            webView.visibility = View.VISIBLE
+            webView.onResume()
+            refreshUiFromConfig()
+        } else {
+            showHome()
+        }
+    }
+
     private fun showBlockedPage(reason: String) {
         exitVideoFullscreen()
+        showSmartHeader()
+        wasBrowsingBeforeLock = false
         webView.stopLoading()
         isPageLoading = false
         progressBar.visibility = View.GONE
@@ -633,7 +704,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun showLockOverlay(message: String, buttonText: String) {
         exitVideoFullscreen()
-        webView.stopLoading()
+        showSmartHeader()
+        if (webView.visibility == View.VISIBLE && !webView.url.isNullOrBlank()) {
+            wasBrowsingBeforeLock = true
+            webView.onPause()
+        }
         isPageLoading = false
         progressBar.visibility = View.GONE
         webView.visibility = View.GONE
@@ -668,7 +743,7 @@ class MainActivity : AppCompatActivity() {
                     config = updated
                     settingsManager.saveConfig(config)
                     refreshUiFromConfig()
-                    showHome()
+                    resumeActiveSessionAfterUnlock()
                 } else {
                     Toast.makeText(this, getString(R.string.toast_wrong_pin), Toast.LENGTH_SHORT).show()
                 }
@@ -693,7 +768,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         tvBlockedStats.text = getString(R.string.blocked_stats_format, blockedCounter)
-        urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
+        if (!isHeaderHidden) {
+            urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
+        }
 
         val favs = config.shortcuts
         if (favs.isEmpty()) {
@@ -730,20 +807,56 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun bindCollapsible(header: View, body: View, initiallyExpanded: Boolean = true) {
-        body.visibility = if (initiallyExpanded) View.VISIBLE else View.GONE
+    private fun findHeaderTitleTextView(view: View): TextView? {
+        if (view is TextView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val found = findHeaderTitleTextView(view.getChildAt(i))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
+    private fun bindCollapsible(header: View, body: View, initiallyExpanded: Boolean = false) {
+        val surfaceColor = ContextCompat.getColor(this, R.color.surface_dark)
+        val strokeColor = ContextCompat.getColor(this, R.color.teal_accent)
+        header.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 18f
+            setColor(surfaceColor)
+            setStroke(2, strokeColor)
+        }
+        header.setPadding(24, 18, 24, 18)
+
+        val titleTv = findHeaderTitleTextView(header)
+        val rawTitle = titleTv?.text?.toString()
+            ?.replace(Regex("^[▸▾]\\s*"), "")
+            ?.trim()
+            .orEmpty()
+
+        fun renderHeaderState(expanded: Boolean) {
+            body.visibility = if (expanded) View.VISIBLE else View.GONE
+            if (titleTv != null && rawTitle.isNotEmpty()) {
+                val arrow = if (expanded) "▾" else "▸"
+                titleTv.text = "$arrow  $rawTitle"
+            }
+        }
+
+        renderHeaderState(initiallyExpanded)
         header.setOnClickListener {
-            body.visibility = if (body.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            val nextState = body.visibility != View.VISIBLE
+            renderHeaderState(nextState)
         }
     }
 
     private fun openParentSettingsDialog() {
         val view = layoutInflater.inflate(R.layout.dialog_parent_settings, null)
 
-        bindCollapsible(view.findViewById(R.id.headerProtection), view.findViewById(R.id.bodyProtection), true)
-        bindCollapsible(view.findViewById(R.id.headerAgeKeywords), view.findViewById(R.id.bodyAgeKeywords), true)
-        bindCollapsible(view.findViewById(R.id.headerScreenTime), view.findViewById(R.id.bodyScreenTime), true)
-        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), true)
+        bindCollapsible(view.findViewById(R.id.headerProtection), view.findViewById(R.id.bodyProtection), false)
+        bindCollapsible(view.findViewById(R.id.headerAgeKeywords), view.findViewById(R.id.bodyAgeKeywords), false)
+        bindCollapsible(view.findViewById(R.id.headerScreenTime), view.findViewById(R.id.bodyScreenTime), false)
+        bindCollapsible(view.findViewById(R.id.headerShortcuts), view.findViewById(R.id.bodyShortcuts), false)
         bindCollapsible(view.findViewById(R.id.headerPins), view.findViewById(R.id.bodyPins), false)
         bindCollapsible(view.findViewById(R.id.headerAppearance), view.findViewById(R.id.bodyAppearance), false)
 
@@ -887,7 +1000,8 @@ class MainActivity : AppCompatActivity() {
         val langKeys = HaloConfig.SUPPORTED_LANGUAGES.map { it.first }
         val langLabels = HaloConfig.SUPPORTED_LANGUAGES.map { it.second }
         spinnerLanguage.adapter = createThemedSpinnerAdapter(langLabels)
-        spinnerLanguage.setSelection(langKeys.indexOf(config.languageCode).coerceAtLeast(0))
+        val currentLangKey = config.languageCode.ifBlank { "system" }
+        spinnerLanguage.setSelection(langKeys.indexOf(currentLangKey).coerceAtLeast(0))
 
         val currentShortcuts = config.shortcuts.toMutableList()
         btnAddShortcut.setOnClickListener {
@@ -953,7 +1067,7 @@ class MainActivity : AppCompatActivity() {
 
                 val totalMinutes = (npScreenHours.value * 60 + npScreenMinutes.value).coerceAtLeast(5)
                 val selectedTheme = themeKeys.getOrElse(spinnerTheme.selectedItemPosition) { "dark" }
-                val selectedLang = langKeys.getOrElse(spinnerLanguage.selectedItemPosition) { "fr" }
+                val selectedLang = langKeys.getOrElse(spinnerLanguage.selectedItemPosition) { "system" }
                 val languageChanged = selectedLang != config.languageCode
                 val themeChanged = selectedTheme != config.themeMode
 
