@@ -66,6 +66,16 @@ class ShortcutAdapter(
             setColor(Color.parseColor(badgeColors[position % badgeColors.size]))
         }
 
+        val isLearningApp = item.url.contains("lecoinapprentissage.netlify.app", ignoreCase = true) ||
+            cleanName.equals("Le coin d'apprentissage", ignoreCase = true)
+
+        if (isLearningApp) {
+            holder.ivFavicon.setImageResource(R.drawable.ic_coin_apprentissage)
+            holder.ivFavicon.visibility = View.VISIBLE
+            holder.tvBadge.visibility = View.GONE
+            return
+        }
+
         val host = extractHost(item.url)
         val cachedBitmap = if (host != null) faviconCache[host] else null
 
