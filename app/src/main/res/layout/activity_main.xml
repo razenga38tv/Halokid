@@ -1,270 +1,279 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@color/bg_dark">
 
-    <!-- BARRE SUPÉRIEURE ÉPURÉE AVEC ICÔNES UNIVERSELLES -->
-    <LinearLayout
+    <!-- ZONE PRINCIPALE (ACCUEIL / WEBVIEW / BLOCAGE) -->
+    <FrameLayout
+        android:id="@+id/contentAreaContainer"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
-        android:background="@color/surface_dark">
+        android:layout_height="match_parent">
 
-        <ImageButton
-            android:id="@+id/btnHome"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@drawable/bg_url_input"
-            android:contentDescription="@string/btn_home"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_home_symbol"
-            app:tint="@color/text_primary" />
-
-        <ImageButton
-            android:id="@+id/btnReloadStop"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_url_input"
-            android:contentDescription="@string/btn_reload"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_reload_symbol"
-            app:tint="@color/text_primary" />
-
-        <TextView
-            android:id="@+id/tvShieldStatus"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="8dp"
-            android:gravity="center"
-            android:text="@string/app_name"
-            android:textColor="@color/teal_light"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:singleLine="true"
-            android:ellipsize="end" />
-
-        <ImageButton
-            android:id="@+id/btnLockNow"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_url_input"
-            android:contentDescription="@string/btn_lock_now"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_lock_symbol"
-            app:tint="@color/danger_red" />
-
-        <ImageButton
-            android:id="@+id/btnParent"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@drawable/bg_url_input"
-            android:contentDescription="@string/btn_parent"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_gear_symbol"
-            app:tint="@color/teal_primary" />
-    </LinearLayout>
-
-    <!-- BARRE D'ADRESSE / RECHERCHE AVEC LOUPE À DROITE -->
-    <LinearLayout
-        android:id="@+id/urlBarContainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="8dp"
-        android:background="@color/surface_dark">
-
-        <EditText
-            android:id="@+id/etUrl"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_url_input"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:singleLine="true"
-            android:imeOptions="actionGo"
-            android:inputType="textUri"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="13sp"
-            android:hint="@string/hint_url_search" />
-
-        <ImageButton
-            android:id="@+id/btnGo"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_url_input"
-            android:contentDescription="@string/btn_go"
-            android:padding="10dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_search_symbol"
-            app:tint="@color/coral_accent" />
-    </LinearLayout>
-
-    <ProgressBar
-        android:id="@+id/progressBar"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:max="100"
-        android:visibility="gone"
-        android:progressTint="@color/teal_primary" />
-
-    <!-- CONTENEUR ACCUEIL ENFANT -->
-    <LinearLayout
-        android:id="@+id/homeContainer"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:padding="16dp">
-
-        <TextView
-            android:id="@+id/tvHomeTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/home_welcome_title"
-            android:textColor="@color/text_primary"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvBlockedStats"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/tvFavoritesHeading"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="8dp"
-            android:text="@string/home_favorites_title"
-            android:textColor="@color/teal_light"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <!-- CARTE GUIDE SI AUCUN FAVORI N'EST CONFIGURÉ -->
+        <!-- CONTENEUR ACCUEIL ENFANT -->
         <LinearLayout
-            android:id="@+id/emptyFavoritesCard"
+            android:id="@+id/homeContainer"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:orientation="vertical"
-            android:padding="18dp"
-            android:background="@drawable/bg_shortcut_card"
-            android:visibility="gone">
+            android:padding="16dp">
 
             <TextView
-                android:id="@+id/tvEmptyFavTitle"
+                android:id="@+id/tvHomeTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/empty_favorites_title"
+                android:text="@string/home_welcome_title"
                 android:textColor="@color/text_primary"
-                android:textSize="16sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tvEmptyFavDesc"
+                android:id="@+id/tvBlockedStats"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/empty_favorites_desc"
+                android:layout_marginTop="4dp"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnOpenSettingsFromEmpty"
+            <TextView
+                android:id="@+id/tvFavoritesHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/home_favorites_title"
+                android:textColor="@color/teal_light"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <!-- CARTE GUIDE SI AUCUN FAVORI N'EST CONFIGURÉ -->
+            <LinearLayout
+                android:id="@+id/emptyFavoritesCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp"
+                android:background="@drawable/bg_shortcut_card"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvEmptyFavTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/empty_favorites_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvEmptyFavDesc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/empty_favorites_desc"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOpenSettingsFromEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="46dp"
+                    android:layout_marginTop="14dp"
+                    android:maxLines="2"
+                    android:text="@string/btn_open_settings_from_empty"
+                    app:backgroundTint="@color/teal_primary"
+                    android:textColor="#FFFFFF" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvShortcuts"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+        </LinearLayout>
+
+        <!-- NAVIGATEUR WEBVIEW -->
+        <WebView
+            android:id="@+id/webView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- ÉCRAN DE BLOCAGE / PAUSE / VERROUILLAGE -->
+        <LinearLayout
+            android:id="@+id/blockedOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="24dp"
+            android:background="@color/bg_dark"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvBlockTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/block_screen_title"
+                android:textColor="@color/danger_red"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/tvBlockReason"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:gravity="center" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBackHomeFromBlock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:minHeight="46dp"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="20dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
                 android:maxLines="2"
-                android:text="@string/btn_open_settings_from_empty"
+                android:text="@string/btn_back_home"
                 app:backgroundTint="@color/teal_primary"
                 android:textColor="#FFFFFF" />
         </LinearLayout>
+    </FrameLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvShortcuts"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-    </LinearLayout>
-
-    <!-- NAVIGATEUR WEBVIEW -->
-    <WebView
-        android:id="@+id/webView"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:visibility="gone" />
-
-    <!-- ÉCRAN DE BLOCAGE / PAUSE / VERROUILLAGE -->
+    <!-- EN-TÊTE ET BARRE D'ADRESSE -->
     <LinearLayout
-        android:id="@+id/blockedOverlay"
+        android:id="@+id/headerStackContainer"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:padding="24dp"
-        android:background="@color/bg_dark"
-        android:visibility="gone">
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tvBlockTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/block_screen_title"
-            android:textColor="@color/danger_red"
-            android:textSize="20sp"
-            android:textStyle="bold"
-            android:gravity="center" />
-
-        <TextView
-            android:id="@+id/tvBlockReason"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"
-            android:gravity="center" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:background="@color/surface_dark">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnBackHomeFromBlock"
-            android:layout_width="wrap_content"
+            <ImageButton
+                android:id="@+id/btnHome"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_url_input"
+                android:contentDescription="@string/btn_home"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_home_symbol"
+                app:tint="@color/text_primary" />
+
+            <ImageButton
+                android:id="@+id/btnReloadStop"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_url_input"
+                android:contentDescription="@string/btn_reload"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_reload_symbol"
+                app:tint="@color/text_primary" />
+
+            <TextView
+                android:id="@+id/tvShieldStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="8dp"
+                android:gravity="center"
+                android:text="@string/app_name"
+                android:textColor="@color/teal_light"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <ImageButton
+                android:id="@+id/btnLockNow"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_url_input"
+                android:contentDescription="@string/btn_lock_now"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_lock_symbol"
+                app:tint="@color/danger_red" />
+
+            <ImageButton
+                android:id="@+id/btnParent"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_url_input"
+                android:contentDescription="@string/btn_parent"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_gear_symbol"
+                app:tint="@color/teal_primary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/urlBarContainer"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="46dp"
-            android:layout_marginTop="20dp"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:maxLines="2"
-            android:text="@string/btn_back_home"
-            app:backgroundTint="@color/teal_primary"
-            android:textColor="#FFFFFF" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp"
+            android:background="@color/surface_dark">
+
+            <EditText
+                android:id="@+id/etUrl"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_url_input"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:singleLine="true"
+                android:imeOptions="actionGo"
+                android:inputType="textUri"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="13sp"
+                android:hint="@string/hint_url_search" />
+
+            <ImageButton
+                android:id="@+id/btnGo"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_url_input"
+                android:contentDescription="@string/btn_go"
+                android:padding="10dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_search_symbol"
+                app:tint="@color/coral_accent" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:max="100"
+            android:visibility="gone"
+            android:progressTint="@color/teal_primary" />
     </LinearLayout>
 
-</LinearLayout>
+</FrameLayout>
