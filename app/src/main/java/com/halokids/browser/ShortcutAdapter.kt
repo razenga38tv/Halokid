@@ -67,7 +67,7 @@ class ShortcutAdapter(
         }
 
         holder.itemView.setOnClickListener {
-            val currentPos = holder.bindingAdapterPosition
+            val currentPos = holder.adapterPosition
             if (currentPos != RecyclerView.NO_POSITION && currentPos < items.size) {
                 onClick(items[currentPos])
             } else {
@@ -76,7 +76,7 @@ class ShortcutAdapter(
         }
 
         holder.itemView.setOnLongClickListener {
-            val currentPos = holder.bindingAdapterPosition
+            val currentPos = holder.adapterPosition
             if (currentPos != RecyclerView.NO_POSITION && currentPos < items.size) {
                 onLongClick(currentPos, items[currentPos])
             }
@@ -118,13 +118,14 @@ class ShortcutAdapter(
         return Uri.parse(normalized).host?.lowercase()?.takeIf { it.isNotBlank() }
     }
 
+    @Suppress("DEPRECATION")
     private fun loadFaviconAsync(holder: ShortcutViewHolder, host: String, originalUrl: String) {
         executor.execute {
             val bmp = fetchFaviconBitmap(host)
             if (bmp != null) {
                 faviconCache[host] = bmp
                 mainHandler.post {
-                    val pos = holder.bindingAdapterPosition
+                    val pos = holder.adapterPosition
                     if (pos != RecyclerView.NO_POSITION && pos < items.size && items[pos].url == originalUrl) {
                         holder.ivFavicon.setImageBitmap(bmp)
                         holder.ivFavicon.visibility = View.VISIBLE
