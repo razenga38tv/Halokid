@@ -38,6 +38,7 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 import java.io.ByteArrayInputStream
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
@@ -310,27 +311,16 @@ class MainActivity : AppCompatActivity() {
         btnBackHomeFromBlock = findViewById(R.id.btnBackHomeFromBlock)
     }
 
-    private fun refreshWebViewSurface() {
-        (webView.parent as? ViewGroup)?.requestLayout()
-        (webView.parent as? ViewGroup)?.invalidate()
-        webView.requestLayout()
-        webView.invalidate()
-        webView.post {
-            webView.requestLayout()
-            webView.invalidate()
-            webView.postInvalidateOnAnimation()
-        }
-    }
-
     private fun setupSmartHeader() {
         webView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
             if (webView.visibility != View.VISIBLE || isScreenLocked) return@setOnScrollChangeListener
             val dy = scrollY - oldScrollY
-            if (scrollY <= 16 || dy < -20) {
+            if (abs(dy) < 28 && scrollY > 24) return@setOnScrollChangeListener
+            if (scrollY <= 24 || dy < -28) {
                 if (isHeaderHidden) {
                     showSmartHeader()
                 }
-            } else if (dy > 20 && scrollY > 100) {
+            } else if (dy > 28 && scrollY > 140) {
                 if (!isHeaderHidden) {
                     hideSmartHeader()
                 }
@@ -340,16 +330,46 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideSmartHeader() {
         isHeaderHidden = true
-        topHeaderContainer?.visibility = View.GONE
-        urlBarContainer.visibility = View.GONE
-        refreshWebViewSurface()
+        val header = topHeaderContainer
+        val headerOffset = if (header != null && header.height > 0) -header.height.toFloat() else -160f
+        val urlOffset = if (urlBarContainer.height > 0) -urlBarContainer.height.toFloat() else -140f
+
+        header?.animate()?.cancel()
+        urlBarContainer.animate()?.cancel()
+
+        header?.animate()
+            ?.translationY(headerOffset)
+            ?.setDuration(140L)
+            ?.withEndAction { webView.postInvalidateOnAnimation() }
+            ?.start()
+
+        urlBarContainer.animate()
+            .translationY(urlOffset)
+            .setDuration(140L)
+            .withEndAction { webView.postInvalidateOnAnimation() }
+            .start()
     }
 
     private fun showSmartHeader() {
         isHeaderHidden = false
-        topHeaderContainer?.visibility = View.VISIBLE
+        val header = topHeaderContainer
+        header?.visibility = View.VISIBLE
         urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
-        refreshWebViewSurface()
+
+        header?.animate()?.cancel()
+        urlBarContainer.animate()?.cancel()
+
+        header?.animate()
+            ?.translationY(0f)
+            ?.setDuration(140L)
+            ?.withEndAction { webView.postInvalidateOnAnimation() }
+            ?.start()
+
+        urlBarContainer.animate()
+            .translationY(0f)
+            .setDuration(140L)
+            .withEndAction { webView.postInvalidateOnAnimation() }
+            .start()
     }
 
     private fun setupResponsiveGrid() {
@@ -656,7 +676,7 @@ class MainActivity : AppCompatActivity() {
         webView.resumeTimers()
         etUrl.setText(formattedUrl)
         webView.loadUrl(formattedUrl)
-        refreshWebViewSurface()
+        webView.postInvalidateOnAnimation()
     }
 
     private fun showHome() {
@@ -683,7 +703,7 @@ class MainActivity : AppCompatActivity() {
             webView.visibility = View.VISIBLE
             webView.onResume()
             refreshUiFromConfig()
-            refreshWebViewSurface()
+            webView.postInvalidateOnAnimation()
         } else {
             showHome()
         }
