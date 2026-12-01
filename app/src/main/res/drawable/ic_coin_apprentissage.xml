@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+
+    <!-- Fond bleu nuit -->
+    <path
+        android:fillColor="#1B2A5A"
+        android:pathData="M0,0h128v128h-128z" />
+
+    <!-- Feuille blanche arrondie -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,14h80a10,10 0 0,1 10,10v80a10,10 0 0,1 -10,10h-80a10,10 0 0,1 -10,-10v-80a10,10 0 0,1 10,-10z" />
+
+    <!-- Quadrillage gris clair -->
+    <path
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="1.5"
+        android:pathData="M44,14v100M64,14v100M84,14v100M104,14v100M14,34h100M14,54h100M14,74h100M14,94h100" />
+
+    <!-- Marge verticale rouge -->
+    <path
+        android:strokeColor="#E11D48"
+        android:strokeWidth="2.5"
+        android:pathData="M31,14v100" />
+
+    <!-- Étoile dorée avec contour bleu nuit -->
+    <path
+        android:fillColor="#FACC15"
+        android:strokeColor="#1B2A5A"
+        android:strokeWidth="3"
+        android:strokeJoin="round"
+        android:pathData="M68,28l10.2,21.2l23.3,3.3l-16.9,16.3l4.1,23.2l-20.7,-11.1l-20.7,11.1l4.1,-23.2l-16.9,-16.3l23.3,-3.3z" />
+</vector>
