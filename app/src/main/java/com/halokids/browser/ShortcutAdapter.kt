@@ -66,6 +66,23 @@ class ShortcutAdapter(
             setColor(Color.parseColor(badgeColors[position % badgeColors.size]))
         }
 
+        holder.itemView.setOnClickListener {
+            val currentPos = holder.bindingAdapterPosition
+            if (currentPos != RecyclerView.NO_POSITION && currentPos < items.size) {
+                onClick(items[currentPos])
+            } else {
+                onClick(item)
+            }
+        }
+
+        holder.itemView.setOnLongClickListener {
+            val currentPos = holder.bindingAdapterPosition
+            if (currentPos != RecyclerView.NO_POSITION && currentPos < items.size) {
+                onLongClick(currentPos, items[currentPos])
+            }
+            true
+        }
+
         val isLearningApp = item.url.contains("lecoinapprentissage.netlify.app", ignoreCase = true) ||
             cleanName.equals("Le coin d'apprentissage", ignoreCase = true)
 
@@ -90,15 +107,6 @@ class ShortcutAdapter(
                 loadFaviconAsync(holder, host, item.url)
             }
         }
-
-        holder.itemView.setOnClickListener { onClick(item) }
-        holder.itemView.setOnLongClickListener {
-            val currentPos = holder.adapterPosition
-            if (currentPos != RecyclerView.NO_POSITION && currentPos < items.size) {
-                onLongClick(currentPos, items[currentPos])
-            }
-            true
-        }
     }
 
     private fun extractHost(rawUrl: String): String? {
@@ -116,7 +124,7 @@ class ShortcutAdapter(
             if (bmp != null) {
                 faviconCache[host] = bmp
                 mainHandler.post {
-                    val pos = holder.adapterPosition
+                    val pos = holder.bindingAdapterPosition
                     if (pos != RecyclerView.NO_POSITION && pos < items.size && items[pos].url == originalUrl) {
                         holder.ivFavicon.setImageBitmap(bmp)
                         holder.ivFavicon.visibility = View.VISIBLE
