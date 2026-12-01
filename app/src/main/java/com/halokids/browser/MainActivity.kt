@@ -200,11 +200,33 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        setupResponsiveGrid()
+        headerStackContainer?.post {
+            lastStackHeight = 0
+            syncOverlayTopOffsets()
+        }
+        fullscreenContainer?.let { container ->
+            if (container.visibility == View.VISIBLE) {
+                container.post {
+                    container.requestLayout()
+                    container.invalidate()
+                    customView?.requestLayout()
+                }
+            }
+        }
+    }
+
     private fun setupFullscreenContainer() {
         val root = window.decorView as? ViewGroup ?: return
+        fullscreenContainer?.let { existing ->
+            (existing.parent as? ViewGroup)?.removeView(existing)
+        }
         val container = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
+            fitsSystemWindows = true
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -233,6 +255,8 @@ class MainActivity : AppCompatActivity() {
             )
             visibility = View.VISIBLE
             bringToFront()
+            requestLayout()
+            invalidate()
         }
     }
 
@@ -315,12 +339,11 @@ class MainActivity : AppCompatActivity() {
         btnBackHomeFromBlock = findViewById(R.id.btnBackHomeFromBlock)
     }
 
-        private fun syncOverlayTopOffsets() {
+    private fun syncOverlayTopOffsets() {
         val stack = headerStackContainer ?: return
         if (stack.visibility == View.VISIBLE && stack.height > 0) {
             lastStackHeight = stack.height
         }
-        // Le WebView est-il dans une colonne (sous le header) ou derrière lui ?
         if (webView.parent is LinearLayout) return
 
         val visibleHeight = if (stack.visibility == View.VISIBLE) lastStackHeight else 0
@@ -330,7 +353,6 @@ class MainActivity : AppCompatActivity() {
         homeContainer.setPadding(dp16, visibleHeight + dp16, dp16, dp16)
         blockedOverlay.setPadding(dp24, visibleHeight + dp24, dp24, dp24)
 
-        // Marge (et non padding) : le WebView est vraiment redimensionné
         val lp = webView.layoutParams as? ViewGroup.MarginLayoutParams ?: return
         if (lp.topMargin != visibleHeight) {
             lp.topMargin = visibleHeight
