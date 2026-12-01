@@ -172,7 +172,7 @@ class MainActivity : AppCompatActivity() {
 
         val learningUrl = "https://lecoinapprentissage.netlify.app/"
         val alreadyPresent = config.shortcuts.any {
-            it.url.trimEnd('/').equals(learningUrl.trimEnd('/'), ignoreCase = true)
+            it.url.trim().trimEnd('/').equals(learningUrl.trimEnd('/'), ignoreCase = true)
         }
         if (!alreadyPresent) {
             val updated = listOf(ShortcutItem("Le coin d'apprentissage", learningUrl)) + config.shortcuts
@@ -375,7 +375,7 @@ class MainActivity : AppCompatActivity() {
 
         val header = topHeaderContainer ?: return
         val startHeaderH = if (header.layoutParams.height >= 0) header.layoutParams.height else header.height
-        val targetUrlH = if (config.showUrlBar) 0 else 0
+        val targetUrlH = 0
         val startUrlH = if (config.showUrlBar) {
             if (urlBarContainer.layoutParams.height >= 0) urlBarContainer.layoutParams.height else urlBarContainer.height
         } else {
@@ -461,7 +461,12 @@ class MainActivity : AppCompatActivity() {
         rvShortcuts.layoutManager = GridLayoutManager(this, spanCount)
         shortcutAdapter = ShortcutAdapter(
             items = config.shortcuts,
-            onClick = { shortcut -> navigateTo(shortcut.url) },
+            onClick = { shortcut ->
+                val cleanUrl = shortcut.url.trim()
+                if (cleanUrl.isNotEmpty()) {
+                    navigateTo(cleanUrl)
+                }
+            },
             onLongClick = { position, shortcut ->
                 promptSettingsPinThen {
                     AlertDialog.Builder(this)
@@ -713,6 +718,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navigateTo(input: String) {
+        val cleaned = input.trim()
+        if (cleaned.isEmpty()) return
         if (isScreenLocked || config.navigationPaused || isOutsideCurfew()) {
             checkAccessRestrictionsOnStart()
             if (isScreenLocked) promptUnlockPin()
@@ -721,9 +728,9 @@ class MainActivity : AppCompatActivity() {
         exitVideoFullscreen()
         showSmartHeader(animated = false)
         val formattedUrl = when {
-            input.startsWith("http://") || input.startsWith("https://") -> input
-            input.contains(".") && !input.contains(" ") -> "https://$input"
-            else -> "https://www.qwantjunior.com/?q=${input.replace(" ", "+")}"
+            cleaned.startsWith("http://") || cleaned.startsWith("https://") -> cleaned
+            cleaned.contains(".") && !cleaned.contains(" ") -> "https://$cleaned"
+            else -> "https://www.qwantjunior.com/?q=${cleaned.replace(" ", "+")}"
         }
 
         if (config.protectionEnabled && config.whitelistOnly && !AdAndContentFilter.isUrlAllowedByWhitelist(formattedUrl, config.shortcuts)) {
