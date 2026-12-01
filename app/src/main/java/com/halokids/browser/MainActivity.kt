@@ -314,9 +314,9 @@ class MainActivity : AppCompatActivity() {
         webView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
             if (webView.visibility != View.VISIBLE || isScreenLocked) return@setOnScrollChangeListener
             val dy = scrollY - oldScrollY
-            if (scrollY <= 20 || dy < -18) {
+            if (scrollY <= 24 || dy < -28) {
                 showSmartHeader()
-            } else if (dy > 24 && scrollY > 120) {
+            } else if (dy > 28 && scrollY > 140) {
                 hideSmartHeader()
             }
         }
@@ -325,15 +325,33 @@ class MainActivity : AppCompatActivity() {
     private fun hideSmartHeader() {
         if (isHeaderHidden) return
         isHeaderHidden = true
-        topHeaderContainer?.visibility = View.GONE
-        urlBarContainer.visibility = View.GONE
+        val header = topHeaderContainer ?: return
+        val distance = -(header.height + if (urlBarContainer.visibility == View.VISIBLE) urlBarContainer.height else 0).toFloat()
+        if (distance < 0f) {
+            header.animate().cancel()
+            urlBarContainer.animate().cancel()
+            header.animate().translationY(distance).setDuration(150L).start()
+            if (urlBarContainer.visibility == View.VISIBLE) {
+                urlBarContainer.animate().translationY(distance).setDuration(150L).start()
+            }
+        }
+        webView.postInvalidateOnAnimation()
     }
 
     private fun showSmartHeader() {
-        if (!isHeaderHidden && topHeaderContainer?.visibility == View.VISIBLE) return
+        val header = topHeaderContainer
+        header?.animate()?.cancel()
+        urlBarContainer.animate()?.cancel()
+        header?.translationY = 0f
+        urlBarContainer.translationY = 0f
+        if (header != null && header.visibility != View.VISIBLE) {
+            header.visibility = View.VISIBLE
+        }
+        if (config.showUrlBar) {
+            urlBarContainer.visibility = View.VISIBLE
+        }
         isHeaderHidden = false
-        topHeaderContainer?.visibility = View.VISIBLE
-        urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
+        webView.postInvalidateOnAnimation()
     }
 
     private fun setupResponsiveGrid() {
