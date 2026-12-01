@@ -1,5 +1,6 @@
 package com.halokids.browser
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.TimePickerDialog
@@ -21,6 +22,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
@@ -70,6 +72,9 @@ class MainActivity : AppCompatActivity() {
     private var isScreenLocked = false
     private var wasBrowsingBeforeLock = false
     private var isHeaderHidden = false
+    private var headerAnimator: ValueAnimator? = null
+    private var originalTopHeaderHeight: Int = 0
+    private var originalUrlBarHeight: Int = 0
     private var isPageLoading = false
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -149,7 +154,7 @@ class MainActivity : AppCompatActivity() {
                         promptUnlockPin()
                     }
                 } else if (webView.visibility == View.VISIBLE && webView.canGoBack()) {
-                    showSmartHeader()
+                    showSmartHeader(animated = false)
                     webView.goBack()
                 } else if (webView.visibility == View.VISIBLE) {
                     showHome()
@@ -191,6 +196,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        headerAnimator?.cancel()
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
         super.onDestroy()
@@ -310,48 +316,138 @@ class MainActivity : AppCompatActivity() {
         btnBackHomeFromBlock = findViewById(R.id.btnBackHomeFromBlock)
     }
 
+    private fun captureHeaderHeightsIfNeeded() {
+        val header = topHeaderContainer
+        if (header != null && header.height > 0 && originalTopHeaderHeight <= 0) {
+            originalTopHeaderHeight = header.height
+        }
+        if (config.showUrlBar && urlBarContainer.height > 0 && originalUrlBarHeight <= 0) {
+            originalUrlBarHeight = urlBarContainer.height
+        }
+    }
+
+    private fun applyHeaderHeights(headerHeight: Int, urlHeight: Int) {
+        topHeaderContainer?.let { header ->
+            val lp = header.layoutParams
+            if (lp != null && lp.height != headerHeight) {
+                lp.height = headerHeight
+                header.layoutParams = lp
+            }
+            header.alpha = if (originalTopHeaderHeight > 0) {
+                (headerHeight.toFloat() / originalTopHeaderHeight.toFloat()).coerceIn(0f, 1f)
+            } else {
+                1f
+            }
+        }
+
+        val urlLp = urlBarContainer.layoutParams
+        if (urlLp != null && urlLp.height != urlHeight) {
+            urlLp.height = urlHeight
+            urlBarContainer.layoutParams = urlLp
+        }
+        urlBarContainer.alpha = if (originalUrlBarHeight > 0) {
+            (urlHeight.toFloat() / originalUrlBarHeight.toFloat()).coerceIn(0f, 1f)
+        } else {
+            1f
+        }
+    }
+
     private fun setupSmartHeader() {
+        topHeaderContainer?.post { captureHeaderHeightsIfNeeded() }
+        urlBarContainer.post { captureHeaderHeightsIfNeeded() }
+
         webView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
             if (webView.visibility != View.VISIBLE || isScreenLocked) return@setOnScrollChangeListener
+            captureHeaderHeightsIfNeeded()
             val dy = scrollY - oldScrollY
-            if (scrollY <= 24 || dy < -28) {
-                showSmartHeader()
-            } else if (dy > 28 && scrollY > 140) {
+            if (scrollY <= 24 || dy < -24) {
+                showSmartHeader(animated = true)
+            } else if (dy > 24 && scrollY > 120) {
                 hideSmartHeader()
             }
         }
     }
 
     private fun hideSmartHeader() {
+        captureHeaderHeightsIfNeeded()
         if (isHeaderHidden) return
         isHeaderHidden = true
+
         val header = topHeaderContainer ?: return
-        val distance = -(header.height + if (urlBarContainer.visibility == View.VISIBLE) urlBarContainer.height else 0).toFloat()
-        if (distance < 0f) {
-            header.animate().cancel()
-            urlBarContainer.animate().cancel()
-            header.animate().translationY(distance).setDuration(150L).start()
-            if (urlBarContainer.visibility == View.VISIBLE) {
-                urlBarContainer.animate().translationY(distance).setDuration(150L).start()
-            }
+        val startHeaderH = if (header.layoutParams.height >= 0) header.layoutParams.height else header.height
+        val targetUrlH = if (config.showUrlBar) 0 else 0
+        val startUrlH = if (config.showUrlBar) {
+            if (urlBarContainer.layoutParams.height >= 0) urlBarContainer.layoutParams.height else urlBarContainer.height
+        } else {
+            0
         }
-        webView.postInvalidateOnAnimation()
+
+        headerAnimator?.cancel()
+        headerAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 160L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val frac = anim.animatedValue as Float
+                val nextHeaderH = (startHeaderH * (1f - frac)).toInt().coerceAtLeast(0)
+                val nextUrlH = (startUrlH * (1f - frac)).toInt().coerceAtLeast(targetUrlH)
+                applyHeaderHeights(nextHeaderH, nextUrlH)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    applyHeaderHeights(0, 0)
+                    webView.requestLayout()
+                    webView.invalidate()
+                }
+            })
+            start()
+        }
     }
 
-    private fun showSmartHeader() {
-        val header = topHeaderContainer
-        header?.animate()?.cancel()
-        urlBarContainer.animate()?.cancel()
-        header?.translationY = 0f
-        urlBarContainer.translationY = 0f
-        if (header != null && header.visibility != View.VISIBLE) {
-            header.visibility = View.VISIBLE
-        }
-        if (config.showUrlBar) {
-            urlBarContainer.visibility = View.VISIBLE
-        }
+    private fun showSmartHeader(animated: Boolean = false) {
+        captureHeaderHeightsIfNeeded()
+        val wasHidden = isHeaderHidden
         isHeaderHidden = false
-        webView.postInvalidateOnAnimation()
+        headerAnimator?.cancel()
+
+        val header = topHeaderContainer
+        val targetHeaderH = if (originalTopHeaderHeight > 0) originalTopHeaderHeight else ViewGroup.LayoutParams.WRAP_CONTENT
+        val targetUrlH = if (config.showUrlBar) {
+            if (originalUrlBarHeight > 0) originalUrlBarHeight else ViewGroup.LayoutParams.WRAP_CONTENT
+        } else {
+            0
+        }
+
+        header?.visibility = View.VISIBLE
+        urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
+
+        if (!animated || !wasHidden || targetHeaderH !is Int || targetUrlH !is Int) {
+            applyHeaderHeights(targetHeaderH, targetUrlH)
+            webView.requestLayout()
+            webView.invalidate()
+            return
+        }
+
+        val startHeaderH = if (header != null && header.layoutParams.height >= 0) header.layoutParams.height else 0
+        val startUrlH = if (urlBarContainer.layoutParams.height >= 0) urlBarContainer.layoutParams.height else 0
+
+        headerAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 160L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val frac = anim.animatedValue as Float
+                val nextHeaderH = (startHeaderH + (targetHeaderH - startHeaderH) * frac).toInt()
+                val nextUrlH = (startUrlH + (targetUrlH - startUrlH) * frac).toInt()
+                applyHeaderHeights(nextHeaderH, nextUrlH)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    applyHeaderHeights(targetHeaderH, targetUrlH)
+                    webView.requestLayout()
+                    webView.invalidate()
+                }
+            })
+            start()
+        }
     }
 
     private fun setupResponsiveGrid() {
@@ -501,7 +597,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 exitVideoFullscreen()
-                showSmartHeader()
+                showSmartHeader(animated = false)
                 isPageLoading = true
                 btnReloadStop.contentDescription = getString(R.string.btn_stop)
                 if (url != null) etUrl.setText(url)
@@ -623,7 +719,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         exitVideoFullscreen()
-        showSmartHeader()
+        showSmartHeader(animated = false)
         val formattedUrl = when {
             input.startsWith("http://") || input.startsWith("https://") -> input
             input.contains(".") && !input.contains(" ") -> "https://$input"
@@ -644,7 +740,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showHome() {
         exitVideoFullscreen()
-        showSmartHeader()
+        showSmartHeader(animated = false)
         wasBrowsingBeforeLock = false
         webView.stopLoading()
         isPageLoading = false
@@ -658,7 +754,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resumeActiveSessionAfterUnlock() {
-        showSmartHeader()
+        showSmartHeader(animated = false)
         if (wasBrowsingBeforeLock && !webView.url.isNullOrBlank()) {
             wasBrowsingBeforeLock = false
             blockedOverlay.visibility = View.GONE
@@ -673,7 +769,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showBlockedPage(reason: String) {
         exitVideoFullscreen()
-        showSmartHeader()
+        showSmartHeader(animated = false)
         wasBrowsingBeforeLock = false
         webView.stopLoading()
         isPageLoading = false
@@ -722,7 +818,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showLockOverlay(message: String, buttonText: String) {
         exitVideoFullscreen()
-        showSmartHeader()
+        showSmartHeader(animated = false)
         if (webView.visibility == View.VISIBLE && !webView.url.isNullOrBlank()) {
             wasBrowsingBeforeLock = true
             webView.onPause()
