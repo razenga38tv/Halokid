@@ -200,18 +200,7 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun setFullscreenSystemBarsHidden(hidden: Boolean) {
-        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-        if (hidden) {
-            controller.systemBarsBehavior =
-                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
-    private fun setupFullscreenContainer() {
+   private fun setupFullscreenContainer() {
         val root = window.decorView as? ViewGroup ?: return
         fullscreenContainer?.let { existing ->
             (existing.parent as? ViewGroup)?.removeView(existing)
@@ -219,40 +208,48 @@ class MainActivity : AppCompatActivity() {
         val container = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
-            fitsSystemWindows = false
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        root.addView(container)
-        fullscreenContainer = container
+        try {
+            root.addView(container)
+            fullscreenContainer = container
+        } catch (_: Exception) {
+            fullscreenContainer = null
+        }
     }
 
     private fun enterVideoFullscreen(view: View?, callback: WebChromeClient.CustomViewCallback?) {
         if (view == null) return
         if (customView != null) {
-            callback?.onCustomViewHidden()
+            try {
+                callback?.onCustomViewHidden()
+            } catch (_: Exception) {
+            }
             return
         }
-        customView = view
-        customViewCallback = callback
-        setFullscreenSystemBarsHidden(true)
-        fullscreenContainer?.apply {
-            removeAllViews()
-            addView(
+        val container = fullscreenContainer ?: return
+        try {
+            (view.parent as? ViewGroup)?.removeView(view)
+            customView = view
+            customViewCallback = callback
+            container.removeAllViews()
+            container.addView(
                 view,
                 FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             )
-            translationX = 0f
-            translationY = 0f
-            visibility = View.VISIBLE
-            bringToFront()
-            requestLayout()
-            invalidate()
+            container.translationX = 0f
+            container.translationY = 0f
+            container.visibility = View.VISIBLE
+            container.bringToFront()
+        } catch (_: Exception) {
+            customView = null
+            customViewCallback = null
         }
     }
 
@@ -261,14 +258,20 @@ class MainActivity : AppCompatActivity() {
         val currentCallback = customViewCallback
         if (currentCustomView == null && currentCallback == null) return
 
-        fullscreenContainer?.apply {
-            removeAllViews()
-            visibility = View.GONE
-        }
         customView = null
         customViewCallback = null
-        setFullscreenSystemBarsHidden(false)
-        currentCallback?.onCustomViewHidden()
+        try {
+            fullscreenContainer?.apply {
+                removeAllViews()
+                visibility = View.GONE
+            }
+            (currentCustomView?.parent as? ViewGroup)?.removeView(currentCustomView)
+        } catch (_: Exception) {
+        }
+        try {
+            currentCallback?.onCustomViewHidden()
+        } catch (_: Exception) {
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -278,22 +281,13 @@ class MainActivity : AppCompatActivity() {
             lastStackHeight = 0
             syncOverlayTopOffsets()
         }
-        fullscreenContainer?.let { container ->
-            if (container.visibility == View.VISIBLE) {
-                setFullscreenSystemBarsHidden(true)
-                container.post {
-                    container.layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    customView?.layoutParams = FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    container.requestLayout()
-                    container.invalidate()
+        fullscreenContainer?.post {
+            try {
+                if (fullscreenContainer?.visibility == View.VISIBLE) {
+                    fullscreenContainer?.requestLayout()
                     customView?.requestLayout()
                 }
+            } catch (_: Exception) {
             }
         }
     }
