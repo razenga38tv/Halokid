@@ -200,21 +200,14 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        setupResponsiveGrid()
-        headerStackContainer?.post {
-            lastStackHeight = 0
-            syncOverlayTopOffsets()
-        }
-        fullscreenContainer?.let { container ->
-            if (container.visibility == View.VISIBLE) {
-                container.post {
-                    container.requestLayout()
-                    container.invalidate()
-                    customView?.requestLayout()
-                }
-            }
+    private fun setFullscreenSystemBarsHidden(hidden: Boolean) {
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        if (hidden) {
+            controller.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -226,7 +219,7 @@ class MainActivity : AppCompatActivity() {
         val container = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
-            fitsSystemWindows = true
+            fitsSystemWindows = false
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -244,6 +237,7 @@ class MainActivity : AppCompatActivity() {
         }
         customView = view
         customViewCallback = callback
+        setFullscreenSystemBarsHidden(true)
         fullscreenContainer?.apply {
             removeAllViews()
             addView(
@@ -253,6 +247,8 @@ class MainActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             )
+            translationX = 0f
+            translationY = 0f
             visibility = View.VISIBLE
             bringToFront()
             requestLayout()
@@ -271,7 +267,35 @@ class MainActivity : AppCompatActivity() {
         }
         customView = null
         customViewCallback = null
+        setFullscreenSystemBarsHidden(false)
         currentCallback?.onCustomViewHidden()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        setupResponsiveGrid()
+        headerStackContainer?.post {
+            lastStackHeight = 0
+            syncOverlayTopOffsets()
+        }
+        fullscreenContainer?.let { container ->
+            if (container.visibility == View.VISIBLE) {
+                setFullscreenSystemBarsHidden(true)
+                container.post {
+                    container.layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    customView?.layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    container.requestLayout()
+                    container.invalidate()
+                    customView?.requestLayout()
+                }
+            }
+        }
     }
 
     private fun applyThemeAndLocale(themeMode: String, languageCode: String) {
