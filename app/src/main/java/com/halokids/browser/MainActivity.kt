@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var settingsManager: SettingsManager
     private lateinit var config: HaloConfig
 
+    private var headerStackContainer: View? = null
     private var topHeaderContainer: View? = null
     private lateinit var btnHome: ImageButton
     private lateinit var btnReloadStop: ImageButton
@@ -290,6 +291,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
+        headerStackContainer = findViewById(R.id.headerStackContainer)
         btnHome = findViewById(R.id.btnHome)
         btnReloadStop = findViewById(R.id.btnReloadStop)
         tvShieldStatus = findViewById(R.id.tvShieldStatus)
@@ -311,16 +313,39 @@ class MainActivity : AppCompatActivity() {
         btnBackHomeFromBlock = findViewById(R.id.btnBackHomeFromBlock)
     }
 
+    private fun syncOverlayTopOffsets() {
+        val stack = headerStackContainer ?: return
+        val stackHeight = stack.height
+        val dp16 = (16 * resources.displayMetrics.density).toInt()
+        val dp24 = (24 * resources.displayMetrics.density).toInt()
+
+        homeContainer.setPadding(dp16, stackHeight + dp16, dp16, dp16)
+        blockedOverlay.setPadding(dp24, stackHeight + dp24, dp24, dp24)
+
+        val webTopPadding = if (webView.visibility == View.VISIBLE && !isHeaderHidden) {
+            stackHeight
+        } else {
+            0
+        }
+        if (webView.paddingTop != webTopPadding) {
+            webView.setPadding(0, webTopPadding, 0, 0)
+        }
+        webView.postInvalidateOnAnimation()
+    }
+
     private fun setupSmartHeader() {
+        headerStackContainer?.post {
+            syncOverlayTopOffsets()
+        }
         webView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
             if (webView.visibility != View.VISIBLE || isScreenLocked) return@setOnScrollChangeListener
             val dy = scrollY - oldScrollY
-            if (abs(dy) < 28 && scrollY > 24) return@setOnScrollChangeListener
-            if (scrollY <= 24 || dy < -28) {
+            if (abs(dy) < 24 && scrollY > 24) return@setOnScrollChangeListener
+            if (scrollY <= 24 || dy < -24) {
                 if (isHeaderHidden) {
                     showSmartHeader()
                 }
-            } else if (dy > 28 && scrollY > 140) {
+            } else if (dy > 24 && scrollY > 120) {
                 if (!isHeaderHidden) {
                     hideSmartHeader()
                 }
@@ -330,46 +355,37 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideSmartHeader() {
         isHeaderHidden = true
-        val header = topHeaderContainer
-        val headerOffset = if (header != null && header.height > 0) -header.height.toFloat() else -160f
-        val urlOffset = if (urlBarContainer.height > 0) -urlBarContainer.height.toFloat() else -140f
-
-        header?.animate()?.cancel()
-        urlBarContainer.animate()?.cancel()
-
-        header?.animate()
-            ?.translationY(headerOffset)
+        val stack = headerStackContainer ?: return
+        val fullHeight = stack.height.takeIf { it > 0 } ?: 260
+        stack.animate()?.cancel()
+        stack.animate()
+            ?.translationY(-fullHeight.toFloat())
             ?.setDuration(140L)
-            ?.withEndAction { webView.postInvalidateOnAnimation() }
+            ?.withEndAction {
+                if (webView.visibility == View.VISIBLE && webView.paddingTop != 0) {
+                    webView.setPadding(0, 0, 0, 0)
+                }
+                webView.postInvalidateOnAnimation()
+            }
             ?.start()
-
-        urlBarContainer.animate()
-            .translationY(urlOffset)
-            .setDuration(140L)
-            .withEndAction { webView.postInvalidateOnAnimation() }
-            .start()
     }
 
     private fun showSmartHeader() {
         isHeaderHidden = false
-        val header = topHeaderContainer
-        header?.visibility = View.VISIBLE
+        val stack = headerStackContainer ?: return
+        topHeaderContainer?.visibility = View.VISIBLE
         urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
-
-        header?.animate()?.cancel()
-        urlBarContainer.animate()?.cancel()
-
-        header?.animate()
+        stack.post {
+            syncOverlayTopOffsets()
+        }
+        stack.animate()?.cancel()
+        stack.animate()
             ?.translationY(0f)
             ?.setDuration(140L)
-            ?.withEndAction { webView.postInvalidateOnAnimation() }
+            ?.withEndAction {
+                syncOverlayTopOffsets()
+            }
             ?.start()
-
-        urlBarContainer.animate()
-            .translationY(0f)
-            .setDuration(140L)
-            .withEndAction { webView.postInvalidateOnAnimation() }
-            .start()
     }
 
     private fun setupResponsiveGrid() {
@@ -672,6 +688,7 @@ class MainActivity : AppCompatActivity() {
         blockedOverlay.visibility = View.GONE
         homeContainer.visibility = View.GONE
         webView.visibility = View.VISIBLE
+        syncOverlayTopOffsets()
         webView.onResume()
         webView.resumeTimers()
         etUrl.setText(formattedUrl)
@@ -687,9 +704,11 @@ class MainActivity : AppCompatActivity() {
         isPageLoading = false
         progressBar.visibility = View.GONE
         btnReloadStop.contentDescription = getString(R.string.btn_reload)
+        webView.setPadding(0, 0, 0, 0)
         webView.visibility = View.GONE
         blockedOverlay.visibility = View.GONE
         homeContainer.visibility = View.VISIBLE
+        syncOverlayTopOffsets()
         etUrl.setText("")
         refreshUiFromConfig()
     }
@@ -701,6 +720,7 @@ class MainActivity : AppCompatActivity() {
             blockedOverlay.visibility = View.GONE
             homeContainer.visibility = View.GONE
             webView.visibility = View.VISIBLE
+            syncOverlayTopOffsets()
             webView.onResume()
             refreshUiFromConfig()
             webView.postInvalidateOnAnimation()
@@ -717,9 +737,11 @@ class MainActivity : AppCompatActivity() {
         isPageLoading = false
         progressBar.visibility = View.GONE
         btnReloadStop.contentDescription = getString(R.string.btn_reload)
+        webView.setPadding(0, 0, 0, 0)
         webView.visibility = View.GONE
         homeContainer.visibility = View.GONE
         blockedOverlay.visibility = View.VISIBLE
+        syncOverlayTopOffsets()
         tvBlockReason.text = reason
         btnBackHomeFromBlock.text = getString(R.string.btn_back_home)
         btnBackHomeFromBlock.setOnClickListener { showHome() }
@@ -767,9 +789,11 @@ class MainActivity : AppCompatActivity() {
         }
         isPageLoading = false
         progressBar.visibility = View.GONE
+        webView.setPadding(0, 0, 0, 0)
         webView.visibility = View.GONE
         homeContainer.visibility = View.GONE
         blockedOverlay.visibility = View.VISIBLE
+        syncOverlayTopOffsets()
         tvBlockReason.text = message
         btnBackHomeFromBlock.text = buttonText
         btnBackHomeFromBlock.setOnClickListener { promptUnlockPin() }
@@ -826,6 +850,7 @@ class MainActivity : AppCompatActivity() {
         tvBlockedStats.text = getString(R.string.blocked_stats_format, blockedCounter)
         if (!isHeaderHidden) {
             urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
+            headerStackContainer?.post { syncOverlayTopOffsets() }
         }
 
         val favs = config.shortcuts
