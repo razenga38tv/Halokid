@@ -1,13 +1,16 @@
 package com.halokids.browser
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,6 +24,8 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -65,6 +70,8 @@ class MainActivity : AppCompatActivity() {
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var fullscreenContainer: FrameLayout? = null
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private lateinit var fileChooserLauncher: ActivityResultLauncher<Intent>
 
     private val screenTimerRunnable = object : Runnable {
         override fun run() {
@@ -91,6 +98,29 @@ class MainActivity : AppCompatActivity() {
 
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        fileChooserLauncher = registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            val callback = filePathCallback
+            filePathCallback = null
+            if (callback == null) return@registerForActivityResult
+
+            if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+                val clipData = result.data?.clipData
+                val singleUri = result.data?.data
+                val results: Array<Uri>? = when {
+                    clipData != null && clipData.itemCount > 0 -> {
+                        Array(clipData.itemCount) { index -> clipData.getItemAt(index).uri }
+                    }
+                    singleUri != null -> arrayOf(singleUri)
+                    else -> null
+                }
+                callback.onReceiveValue(results)
+            } else {
+                callback.onReceiveValue(null)
+            }
+        }
 
         bindViews()
         setupFullscreenContainer()
@@ -135,6 +165,12 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         exitVideoFullscreen()
         timerHandler.removeCallbacks(screenTimerRunnable)
+    }
+
+    override fun onDestroy() {
+        filePathCallback?.onReceiveValue(null)
+        filePathCallback = null
+        super.onDestroy()
     }
 
     private fun setupFullscreenContainer() {
@@ -305,6 +341,35 @@ class MainActivity : AppCompatActivity() {
         }, "HaloBridge")
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                this@MainActivity.filePathCallback?.onReceiveValue(null)
+                this@MainActivity.filePathCallback = filePathCallback
+
+                val intent = try {
+                    fileChooserParams?.createIntent()
+                } catch (_: Exception) {
+                    null
+                } ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+
+                val chooserIntent = Intent.createChooser(intent, "Choisir un fichier")
+                return try {
+                    fileChooserLauncher.launch(chooserIntent)
+                    true
+                } catch (_: Exception) {
+                    this@MainActivity.filePathCallback = null
+                    filePathCallback?.onReceiveValue(null)
+                    Toast.makeText(this@MainActivity, "Impossible d'ouvrir le sélecteur de fichiers", Toast.LENGTH_SHORT).show()
+                    false
+                }
+            }
+
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
                 enterVideoFullscreen(view, callback)
             }
