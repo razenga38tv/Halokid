@@ -235,6 +235,7 @@ class MainActivity : AppCompatActivity() {
             (view.parent as? ViewGroup)?.removeView(view)
             customView = view
             customViewCallback = callback
+            headerStackContainer?.visibility = View.GONE
             container.removeAllViews()
             container.addView(
                 view,
@@ -243,13 +244,12 @@ class MainActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             )
-            container.translationX = 0f
-            container.translationY = 0f
             container.visibility = View.VISIBLE
             container.bringToFront()
         } catch (_: Exception) {
             customView = null
             customViewCallback = null
+            headerStackContainer?.visibility = View.VISIBLE
         }
     }
 
@@ -268,6 +268,9 @@ class MainActivity : AppCompatActivity() {
             (currentCustomView?.parent as? ViewGroup)?.removeView(currentCustomView)
         } catch (_: Exception) {
         }
+        if (!isHeaderHidden) {
+            headerStackContainer?.visibility = View.VISIBLE
+        }
         try {
             currentCallback?.onCustomViewHidden()
         } catch (_: Exception) {
@@ -280,15 +283,6 @@ class MainActivity : AppCompatActivity() {
         headerStackContainer?.post {
             lastStackHeight = 0
             syncOverlayTopOffsets()
-        }
-        fullscreenContainer?.post {
-            try {
-                if (fullscreenContainer?.visibility == View.VISIBLE) {
-                    fullscreenContainer?.requestLayout()
-                    customView?.requestLayout()
-                }
-            } catch (_: Exception) {
-            }
         }
     }
 
