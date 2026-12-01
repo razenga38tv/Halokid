@@ -29,11 +29,15 @@ data class HaloConfig(
     val curfewStartMinutes: Int = 8 * 60,
     val curfewEndMinutes: Int = 20 * 60,
     val themeMode: String = "dark",
-    val languageCode: String = "fr",
+    val languageCode: String = "system",
     val keywords: List<String> = defaultKeywordsForAge(2),
-    val shortcuts: List<ShortcutItem> = emptyList()
+    val shortcuts: List<ShortcutItem> = DEFAULT_SHORTCUTS
 ) {
     companion object {
+        val DEFAULT_SHORTCUTS = listOf(
+            ShortcutItem("Le coin d'apprentissage", "https://lecoinapprentissage.netlify.app/")
+        )
+
         val AGE_LABELS = listOf(
             "3 – 5 ans",
             "6 – 8 ans",
@@ -228,7 +232,7 @@ class SettingsManager(context: Context) {
                 curfewStartMinutes = obj.optInt("curfewStartMinutes", 8 * 60).coerceIn(0, 1439),
                 curfewEndMinutes = obj.optInt("curfewEndMinutes", 20 * 60).coerceIn(0, 1439),
                 themeMode = obj.optString("themeMode", "dark"),
-                languageCode = obj.optString("languageCode", "fr"),
+                languageCode = obj.optString("languageCode", "system"),
                 keywords = kwList,
                 shortcuts = scList
             )
