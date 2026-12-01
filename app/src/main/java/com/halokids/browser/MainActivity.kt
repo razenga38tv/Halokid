@@ -820,7 +820,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun bindCollapsible(header: View, body: View, initiallyExpanded: Boolean = false) {
         val surfaceColor = ContextCompat.getColor(this, R.color.surface_dark)
-        val strokeColor = ContextCompat.getColor(this, R.color.teal_accent)
+        val strokeColor = Color.parseColor("#14B8A6")
         header.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 18f
