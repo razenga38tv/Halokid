@@ -72,6 +72,8 @@ class MainActivity : AppCompatActivity() {
     private var isScreenLocked = false
     private var wasBrowsingBeforeLock = false
     private var isHeaderHidden = false
+    private var headerToggleLockUntil = 0L
+    private var lastStackHeight = 0
     private var isPageLoading = false
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -313,79 +315,67 @@ class MainActivity : AppCompatActivity() {
         btnBackHomeFromBlock = findViewById(R.id.btnBackHomeFromBlock)
     }
 
-    private fun syncOverlayTopOffsets() {
+        private fun syncOverlayTopOffsets() {
         val stack = headerStackContainer ?: return
-        val stackHeight = stack.height
+        if (stack.visibility == View.VISIBLE && stack.height > 0) {
+            lastStackHeight = stack.height
+        }
+        // Le WebView est-il dans une colonne (sous le header) ou derrière lui ?
+        if (webView.parent is LinearLayout) return
+
+        val visibleHeight = if (stack.visibility == View.VISIBLE) lastStackHeight else 0
         val dp16 = (16 * resources.displayMetrics.density).toInt()
         val dp24 = (24 * resources.displayMetrics.density).toInt()
 
-        homeContainer.setPadding(dp16, stackHeight + dp16, dp16, dp16)
-        blockedOverlay.setPadding(dp24, stackHeight + dp24, dp24, dp24)
+        homeContainer.setPadding(dp16, visibleHeight + dp16, dp16, dp16)
+        blockedOverlay.setPadding(dp24, visibleHeight + dp24, dp24, dp24)
 
-        val webTopPadding = if (webView.visibility == View.VISIBLE && !isHeaderHidden) {
-            stackHeight
-        } else {
-            0
+        // Marge (et non padding) : le WebView est vraiment redimensionné
+        val lp = webView.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        if (lp.topMargin != visibleHeight) {
+            lp.topMargin = visibleHeight
+            webView.layoutParams = lp
         }
-        if (webView.paddingTop != webTopPadding) {
-            webView.setPadding(0, webTopPadding, 0, 0)
-        }
-        webView.postInvalidateOnAnimation()
     }
 
     private fun setupSmartHeader() {
-        headerStackContainer?.post {
-            syncOverlayTopOffsets()
-        }
+        headerStackContainer?.post { syncOverlayTopOffsets() }
         webView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
             if (webView.visibility != View.VISIBLE || isScreenLocked) return@setOnScrollChangeListener
+            if (System.currentTimeMillis() < headerToggleLockUntil) return@setOnScrollChangeListener
             val dy = scrollY - oldScrollY
             if (abs(dy) < 24 && scrollY > 24) return@setOnScrollChangeListener
             if (scrollY <= 24 || dy < -24) {
-                if (isHeaderHidden) {
-                    showSmartHeader()
-                }
+                if (isHeaderHidden) showSmartHeader()
             } else if (dy > 24 && scrollY > 120) {
-                if (!isHeaderHidden) {
-                    hideSmartHeader()
-                }
+                if (!isHeaderHidden) hideSmartHeader()
             }
         }
     }
 
     private fun hideSmartHeader() {
-        isHeaderHidden = true
         val stack = headerStackContainer ?: return
-        val fullHeight = stack.height.takeIf { it > 0 } ?: 260
-        stack.animate()?.cancel()
-        stack.animate()
-            ?.translationY(-fullHeight.toFloat())
-            ?.setDuration(140L)
-            ?.withEndAction {
-                if (webView.visibility == View.VISIBLE && webView.paddingTop != 0) {
-                    webView.setPadding(0, 0, 0, 0)
-                }
-                webView.postInvalidateOnAnimation()
-            }
-            ?.start()
+        if (stack.height > 0) lastStackHeight = stack.height
+        isHeaderHidden = true
+        headerToggleLockUntil = System.currentTimeMillis() + 350L
+        stack.animate().cancel()
+        stack.translationY = 0f
+        stack.visibility = View.GONE
+        syncOverlayTopOffsets()
     }
 
     private fun showSmartHeader() {
-        isHeaderHidden = false
         val stack = headerStackContainer ?: return
+        val wasHidden = isHeaderHidden || stack.visibility != View.VISIBLE
+        isHeaderHidden = false
+        if (wasHidden) headerToggleLockUntil = System.currentTimeMillis() + 350L
+        stack.animate().cancel()
+        stack.translationY = 0f
+        stack.visibility = View.VISIBLE
         topHeaderContainer?.visibility = View.VISIBLE
         urlBarContainer.visibility = if (config.showUrlBar) View.VISIBLE else View.GONE
-        stack.post {
-            syncOverlayTopOffsets()
-        }
-        stack.animate()?.cancel()
-        stack.animate()
-            ?.translationY(0f)
-            ?.setDuration(140L)
-            ?.withEndAction {
-                syncOverlayTopOffsets()
-            }
-            ?.start()
+        syncOverlayTopOffsets()
+        stack.post { syncOverlayTopOffsets() }
     }
 
     private fun setupResponsiveGrid() {
