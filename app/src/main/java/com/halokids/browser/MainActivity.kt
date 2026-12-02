@@ -32,6 +32,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -200,7 +203,35 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-   private fun setupFullscreenContainer() {
+    private fun setSystemBarsHidden(hidden: Boolean) {
+        try {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            if (hidden) {
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun normalizeFullscreenContainerBounds(container: FrameLayout) {
+        container.setPadding(0, 0, 0, 0)
+        container.translationX = 0f
+        container.translationY = 0f
+        container.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        customView?.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+    }
+
+    private fun setupFullscreenContainer() {
         val root = window.decorView as? ViewGroup ?: return
         fullscreenContainer?.let { existing ->
             (existing.parent as? ViewGroup)?.removeView(existing)
@@ -244,12 +275,17 @@ class MainActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             )
+            normalizeFullscreenContainerBounds(container)
             container.visibility = View.VISIBLE
             container.bringToFront()
+            setSystemBarsHidden(true)
         } catch (_: Exception) {
             customView = null
             customViewCallback = null
-            headerStackContainer?.visibility = View.VISIBLE
+            setSystemBarsHidden(false)
+            if (!isHeaderHidden) {
+                headerStackContainer?.visibility = View.VISIBLE
+            }
         }
     }
 
@@ -260,8 +296,12 @@ class MainActivity : AppCompatActivity() {
 
         customView = null
         customViewCallback = null
+        setSystemBarsHidden(false)
         try {
             fullscreenContainer?.apply {
+                setPadding(0, 0, 0, 0)
+                translationX = 0f
+                translationY = 0f
                 removeAllViews()
                 visibility = View.GONE
             }
@@ -270,6 +310,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (!isHeaderHidden) {
             headerStackContainer?.visibility = View.VISIBLE
+            headerStackContainer?.post { syncOverlayTopOffsets() }
         }
         try {
             currentCallback?.onCustomViewHidden()
@@ -283,6 +324,19 @@ class MainActivity : AppCompatActivity() {
         headerStackContainer?.post {
             lastStackHeight = 0
             syncOverlayTopOffsets()
+        }
+        fullscreenContainer?.let { container ->
+            if (container.visibility == View.VISIBLE || customView != null) {
+                container.post {
+                    try {
+                        normalizeFullscreenContainerBounds(container)
+                        setSystemBarsHidden(true)
+                        container.requestLayout()
+                        customView?.requestLayout()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
         }
     }
 
