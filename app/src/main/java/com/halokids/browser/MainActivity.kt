@@ -566,11 +566,19 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                enterVideoFullscreen(view, callback)
+                try {
+                    callback?.onCustomViewHidden()
+                } catch (_: Exception) {
+                }
             }
 
             override fun onHideCustomView() {
-                exitVideoFullscreen()
+                try {
+                    customViewCallback?.onCustomViewHidden()
+                } catch (_: Exception) {
+                }
+                customView = null
+                customViewCallback = null
             }
 
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
