@@ -696,6 +696,7 @@ class MainActivity : AppCompatActivity() {
                 isPageLoading = true
                 btnReloadStop.contentDescription = getString(R.string.btn_stop)
                 if (url != null) etUrl.setText(url)
+                injectSpeechBridgeShim(url)
                 injectHaloFilter()
             }
 
@@ -703,20 +704,99 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 isPageLoading = false
                 btnReloadStop.contentDescription = getString(R.string.btn_reload)
+                injectSpeechBridgeShim(url)
                 injectHaloFilter()
-                if (url != null && url.contains("lecoinapprentissage.netlify.app", ignoreCase = true)) {
-                    val diagScript = """
-                        (function() {
-                            const hasSpeech = 'speechSynthesis' in window;
-                            const voices = hasSpeech && window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices().length : -1;
-                            const hasEcouter = document.body ? document.body.innerText.includes('Écouter') : false;
-                            console.log('DIAG_TTS speech=' + hasSpeech + ' voices=' + voices + ' hasEcouter=' + hasEcouter + ' href=' + location.href);
-                        })();
-                    """.trimIndent()
-                    webView.evaluateJavascript(diagScript, null)
-                }
             }
         }
+    }
+
+    private fun injectSpeechBridgeShim(url: String?) {
+        if (url == null || !url.contains("lecoinapprentissage.netlify.app", ignoreCase = true)) return
+        val shimScript = """
+            (function() {
+                if (!window.HaloBridge || !window.HaloBridge.speakText) return;
+                if (window.__haloSpeechShimInstalled) return;
+                window.__haloSpeechShimInstalled = true;
+
+                const nativeSynth = window.speechSynthesis;
+                const hasNativeVoices = !!(nativeSynth && typeof nativeSynth.getVoices === 'function' && nativeSynth.getVoices().length > 0);
+                if (hasNativeVoices) return;
+
+                const fakeVoice = {
+                    voiceURI: 'halokids-fr-FR',
+                    name: 'Voix Android (HaloKids)',
+                    lang: 'fr-FR',
+                    localService: true,
+                    default: true
+                };
+
+                class HaloUtterance {
+                    constructor(text) {
+                        this.text = text || '';
+                        this.lang = 'fr-FR';
+                        this.pitch = 1;
+                        this.rate = 1;
+                        this.volume = 1;
+                        this.voice = fakeVoice;
+                        this.onstart = null;
+                        this.onend = null;
+                        this.onerror = null;
+                    }
+                }
+
+                const synthShim = {
+                    pending: false,
+                    speaking: false,
+                    paused: false,
+                    onvoiceschanged: null,
+                    getVoices: function() { return [fakeVoice]; },
+                    speak: function(utterance) {
+                        const txt = typeof utterance === 'string' ? utterance : (utterance && utterance.text ? utterance.text : '');
+                        synthShim.speaking = true;
+                        if (utterance && typeof utterance.onstart === 'function') {
+                            try { utterance.onstart({ type: 'start', utterance: utterance }); } catch (_) {}
+                        }
+                        try { window.HaloBridge.speakText(txt); } catch (_) {}
+                        setTimeout(function() {
+                            synthShim.speaking = false;
+                            if (utterance && typeof utterance.onend === 'function') {
+                                try { utterance.onend({ type: 'end', utterance: utterance }); } catch (_) {}
+                            }
+                        }, Math.max(800, Math.min(8000, txt.length * 65)));
+                    },
+                    cancel: function() {
+                        synthShim.speaking = false;
+                        try { window.HaloBridge.stopSpeech && window.HaloBridge.stopSpeech(); } catch (_) {}
+                    },
+                    pause: function() { synthShim.paused = true; },
+                    resume: function() { synthShim.paused = false; },
+                    addEventListener: function(ev, fn) {
+                        if (ev === 'voiceschanged') synthShim.onvoiceschanged = fn;
+                    },
+                    removeEventListener: function() {}
+                };
+
+                try {
+                    if (!window.SpeechSynthesisUtterance) {
+                        window.SpeechSynthesisUtterance = HaloUtterance;
+                    }
+                } catch (_) {}
+
+                try {
+                    Object.defineProperty(window, 'speechSynthesis', {
+                        configurable: true,
+                        get: function() { return synthShim; }
+                    });
+                } catch (_) {
+                    try { window.speechSynthesis = synthShim; } catch (_) {}
+                }
+
+                if (typeof synthShim.onvoiceschanged === 'function') {
+                    try { synthShim.onvoiceschanged(); } catch (_) {}
+                }
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(shimScript, null)
     }
 
     private fun injectHaloFilter() {
