@@ -109,6 +109,11 @@ object AdAndContentFilter {
 
         return """
             (function() {
+                const host = (window.location && window.location.hostname) ? window.location.hostname.toLowerCase() : '';
+                if (host === 'lecoinapprentissage.netlify.app' || host.endsWith('--lecoinapprentissage.netlify.app')) {
+                    return;
+                }
+
                 if (window.__haloFilterInstalled) {
                     window.__haloRunScan && window.__haloRunScan();
                     return;
