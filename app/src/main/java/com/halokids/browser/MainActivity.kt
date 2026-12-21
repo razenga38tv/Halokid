@@ -1344,11 +1344,3 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 }
-```[cite: 3]
-
-Pour vérifier que le remplacement est bien en place, recompilez l'APK, ouvrez *Le coin d'apprentissage* en mode **Découverte / Pousse**, puis consultez `Logcat` avec le filtre `HaloWeb` pour relever la ligne `DIAG_TTS`.
-
-<ElicitationsGroup message="Après recompilation et test :">
-  <Elicitation label="Bouton apparu" query="Le bouton Écouter les choix apparaît maintenant dans HaloKids."/>
-  <Elicitation label="Toujours absent" query="Le bouton est toujours absent, voici ce que dit DIAG_TTS dans Logcat."/>
-</ElicitationsGroup>
