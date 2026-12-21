@@ -17,10 +17,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -39,6 +39,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.io.ByteArrayInputStream
 import java.util.Calendar
@@ -89,6 +91,51 @@ class MainActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
+    private val ttsPolyfill = """
+(function(){
+  if(window.speechSynthesis||!window.HaloTTS) return;
+  var cur={},n=0;
+  function Utt(t){this.text=t==null?'':String(t);this.lang='';this.voice=null;this.rate=1;this.pitch=1;this.volume=1;
+    this.onstart=null;this.onend=null;this.onerror=null;}
+  window.__haloTts=function(id,ev){
+    var u=cur[id];if(!u)return;
+    if(ev==='start'){if(u.onstart)try{u.onstart({});}catch(e){}}
+    else{delete cur[id];var f=ev==='error'?u.onerror:u.onend;if(f)try{f({});}catch(e){}}
+  };
+  window.speechSynthesis={
+    speaking:false,pending:false,paused:false,onvoiceschanged:null,
+    getVoices:function(){return [];},
+    speak:function(u){var id='u'+(++n);cur[id]=u;
+      try{window.HaloTTS.speak(id,u.text,u.lang||'',u.rate||1,u.pitch||1);}catch(e){window.__haloTts(id,'error');}},
+    cancel:function(){try{window.HaloTTS.cancel();}catch(e){}},
+    pause:function(){},resume:function(){},
+    addEventListener:function(){},removeEventListener:function(){}
+  };
+  window.SpeechSynthesisUtterance=Utt;
+})();
+""".trimIndent()
+
+    private fun jsEvt(id: String, ev: String) {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.__haloTts&&window.__haloTts('${id.replace("'", "")}','$ev')", null
+            )
+        }
+    }
+
+    private fun setupTts() {
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+        }
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) { utteranceId?.let { jsEvt(it, "start") } }
+            override fun onDone(utteranceId: String?) { utteranceId?.let { jsEvt(it, "end") } }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) { utteranceId?.let { jsEvt(it, "error") } }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { utteranceId?.let { jsEvt(it, "end") } }
+        })
+    }
+
     private val screenTimerRunnable = object : Runnable {
         override fun run() {
             if (!isScreenLocked) {
@@ -116,8 +163,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        initTts()
-
         fileChooserLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
@@ -144,6 +189,7 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         setupFullscreenContainer()
         setupResponsiveGrid()
+        setupTts()
         setupWebView()
         setupSmartHeader()
         setupListeners()
@@ -174,24 +220,6 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun initTts() {
-        try {
-            tts = TextToSpeech(this) { status ->
-                ttsReady = status == TextToSpeech.SUCCESS
-                if (ttsReady) {
-                    val langResult = tts?.setLanguage(Locale.FRENCH)
-                    if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts?.setLanguage(Locale.getDefault())
-                    }
-                }
-                Log.d("HaloWeb", "TTS init status=$status ready=$ttsReady")
-            }
-        } catch (e: Exception) {
-            ttsReady = false
-            Log.d("HaloWeb", "TTS init error: ${e.message}")
-        }
-    }
-
     private fun ensureDefaultLearningShortcut() {
         val prefs = getSharedPreferences("halokids_internal_flags", Context.MODE_PRIVATE)
         if (prefs.getBoolean("learning_shortcut_seeded", false)) return
@@ -219,7 +247,6 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         exitVideoFullscreen()
-        tts?.stop()
         timerHandler.removeCallbacks(screenTimerRunnable)
     }
 
@@ -562,37 +589,30 @@ class MainActivity : AppCompatActivity() {
                     showBlockedPage(getString(R.string.reason_keyword_blocked, matchedKeyword))
                 }
             }
-
-            @JavascriptInterface
-            fun speakText(text: String) {
-                if (text.isBlank()) return
-                runOnUiThread {
-                    if (ttsReady) {
-                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "halo_tts")
-                    }
-                }
-            }
-
-            @JavascriptInterface
-            fun stopSpeech() {
-                runOnUiThread {
-                    tts?.stop()
-                }
-            }
-
-            @JavascriptInterface
-            fun isTtsAvailable(): Boolean = ttsReady
         }, "HaloBridge")
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                val msg = consoleMessage?.message() ?: return false
-                val src = consoleMessage.sourceId() ?: ""
-                val line = consoleMessage.lineNumber()
-                Log.d("HaloWeb", "[$src:$line] $msg")
-                return false
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun speak(id: String, text: String, lang: String, rate: Float, pitch: Float) {
+                val engine = tts
+                if (engine == null || !ttsReady || text.isBlank()) { jsEvt(id, "error"); return }
+                try {
+                    if (lang.isNotBlank()) engine.language = Locale.forLanguageTag(lang)
+                    engine.setSpeechRate(rate.coerceIn(0.3f, 2.0f))
+                    engine.setPitch(pitch.coerceIn(0.5f, 2.0f))
+                    engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+                } catch (_: Exception) { jsEvt(id, "error") }
             }
 
+            @JavascriptInterface
+            fun cancel() { try { tts?.stop() } catch (_: Exception) {} }
+        }, "HaloTTS")
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(webView, ttsPolyfill, setOf("*"))
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -696,7 +716,6 @@ class MainActivity : AppCompatActivity() {
                 isPageLoading = true
                 btnReloadStop.contentDescription = getString(R.string.btn_stop)
                 if (url != null) etUrl.setText(url)
-                injectSpeechBridgeShim(url)
                 injectHaloFilter()
             }
 
@@ -704,102 +723,13 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 isPageLoading = false
                 btnReloadStop.contentDescription = getString(R.string.btn_reload)
-                injectSpeechBridgeShim(url)
                 injectHaloFilter()
             }
         }
     }
 
-    private fun injectSpeechBridgeShim(url: String?) {
-        if (url == null || !url.contains("lecoinapprentissage.netlify.app", ignoreCase = true)) return
-        val shimScript = """
-            (function() {
-                if (!window.HaloBridge || !window.HaloBridge.speakText) return;
-                if (window.__haloSpeechShimInstalled) return;
-                window.__haloSpeechShimInstalled = true;
-
-                const nativeSynth = window.speechSynthesis;
-                const hasNativeVoices = !!(nativeSynth && typeof nativeSynth.getVoices === 'function' && nativeSynth.getVoices().length > 0);
-                if (hasNativeVoices) return;
-
-                const fakeVoice = {
-                    voiceURI: 'halokids-fr-FR',
-                    name: 'Voix Android (HaloKids)',
-                    lang: 'fr-FR',
-                    localService: true,
-                    default: true
-                };
-
-                class HaloUtterance {
-                    constructor(text) {
-                        this.text = text || '';
-                        this.lang = 'fr-FR';
-                        this.pitch = 1;
-                        this.rate = 1;
-                        this.volume = 1;
-                        this.voice = fakeVoice;
-                        this.onstart = null;
-                        this.onend = null;
-                        this.onerror = null;
-                    }
-                }
-
-                const synthShim = {
-                    pending: false,
-                    speaking: false,
-                    paused: false,
-                    onvoiceschanged: null,
-                    getVoices: function() { return [fakeVoice]; },
-                    speak: function(utterance) {
-                        const txt = typeof utterance === 'string' ? utterance : (utterance && utterance.text ? utterance.text : '');
-                        synthShim.speaking = true;
-                        if (utterance && typeof utterance.onstart === 'function') {
-                            try { utterance.onstart({ type: 'start', utterance: utterance }); } catch (_) {}
-                        }
-                        try { window.HaloBridge.speakText(txt); } catch (_) {}
-                        setTimeout(function() {
-                            synthShim.speaking = false;
-                            if (utterance && typeof utterance.onend === 'function') {
-                                try { utterance.onend({ type: 'end', utterance: utterance }); } catch (_) {}
-                            }
-                        }, Math.max(800, Math.min(8000, txt.length * 65)));
-                    },
-                    cancel: function() {
-                        synthShim.speaking = false;
-                        try { window.HaloBridge.stopSpeech && window.HaloBridge.stopSpeech(); } catch (_) {}
-                    },
-                    pause: function() { synthShim.paused = true; },
-                    resume: function() { synthShim.paused = false; },
-                    addEventListener: function(ev, fn) {
-                        if (ev === 'voiceschanged') synthShim.onvoiceschanged = fn;
-                    },
-                    removeEventListener: function() {}
-                };
-
-                try {
-                    if (!window.SpeechSynthesisUtterance) {
-                        window.SpeechSynthesisUtterance = HaloUtterance;
-                    }
-                } catch (_) {}
-
-                try {
-                    Object.defineProperty(window, 'speechSynthesis', {
-                        configurable: true,
-                        get: function() { return synthShim; }
-                    });
-                } catch (_) {
-                    try { window.speechSynthesis = synthShim; } catch (_) {}
-                }
-
-                if (typeof synthShim.onvoiceschanged === 'function') {
-                    try { synthShim.onvoiceschanged(); } catch (_) {}
-                }
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(shimScript, null)
-    }
-
     private fun injectHaloFilter() {
+        webView.evaluateJavascript(ttsPolyfill, null)
         val script = AdAndContentFilter.buildInjectionScript(config)
         if (script.isNotEmpty()) {
             webView.evaluateJavascript(script, null)
