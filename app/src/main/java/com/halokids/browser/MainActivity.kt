@@ -16,9 +16,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.speech.tts.TextToSpeech
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -84,6 +86,9 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var fileChooserLauncher: ActivityResultLauncher<Intent>
 
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+
     private val screenTimerRunnable = object : Runnable {
         override fun run() {
             if (!isScreenLocked) {
@@ -110,6 +115,8 @@ class MainActivity : AppCompatActivity() {
 
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        initTts()
 
         fileChooserLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
@@ -167,6 +174,24 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun initTts() {
+        try {
+            tts = TextToSpeech(this) { status ->
+                ttsReady = status == TextToSpeech.SUCCESS
+                if (ttsReady) {
+                    val langResult = tts?.setLanguage(Locale.FRENCH)
+                    if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        tts?.setLanguage(Locale.getDefault())
+                    }
+                }
+                Log.d("HaloWeb", "TTS init status=$status ready=$ttsReady")
+            }
+        } catch (e: Exception) {
+            ttsReady = false
+            Log.d("HaloWeb", "TTS init error: ${e.message}")
+        }
+    }
+
     private fun ensureDefaultLearningShortcut() {
         val prefs = getSharedPreferences("halokids_internal_flags", Context.MODE_PRIVATE)
         if (prefs.getBoolean("learning_shortcut_seeded", false)) return
@@ -194,12 +219,16 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         exitVideoFullscreen()
+        tts?.stop()
         timerHandler.removeCallbacks(screenTimerRunnable)
     }
 
     override fun onDestroy() {
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
         super.onDestroy()
     }
 
@@ -533,9 +562,37 @@ class MainActivity : AppCompatActivity() {
                     showBlockedPage(getString(R.string.reason_keyword_blocked, matchedKeyword))
                 }
             }
+
+            @JavascriptInterface
+            fun speakText(text: String) {
+                if (text.isBlank()) return
+                runOnUiThread {
+                    if (ttsReady) {
+                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "halo_tts")
+                    }
+                }
+            }
+
+            @JavascriptInterface
+            fun stopSpeech() {
+                runOnUiThread {
+                    tts?.stop()
+                }
+            }
+
+            @JavascriptInterface
+            fun isTtsAvailable(): Boolean = ttsReady
         }, "HaloBridge")
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                val msg = consoleMessage?.message() ?: return false
+                val src = consoleMessage.sourceId() ?: ""
+                val line = consoleMessage.lineNumber()
+                Log.d("HaloWeb", "[$src:$line] $msg")
+                return false
+            }
+
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -647,6 +704,17 @@ class MainActivity : AppCompatActivity() {
                 isPageLoading = false
                 btnReloadStop.contentDescription = getString(R.string.btn_reload)
                 injectHaloFilter()
+                if (url != null && url.contains("lecoinapprentissage.netlify.app", ignoreCase = true)) {
+                    val diagScript = """
+                        (function() {
+                            const hasSpeech = 'speechSynthesis' in window;
+                            const voices = hasSpeech && window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices().length : -1;
+                            const hasEcouter = document.body ? document.body.innerText.includes('Écouter') : false;
+                            console.log('DIAG_TTS speech=' + hasSpeech + ' voices=' + voices + ' hasEcouter=' + hasEcouter + ' href=' + location.href);
+                        })();
+                    """.trimIndent()
+                    webView.evaluateJavascript(diagScript, null)
+                }
             }
         }
     }
@@ -1276,3 +1344,11 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 }
+```[cite: 3]
+
+Pour vérifier que le remplacement est bien en place, recompilez l'APK, ouvrez *Le coin d'apprentissage* en mode **Découverte / Pousse**, puis consultez `Logcat` avec le filtre `HaloWeb` pour relever la ligne `DIAG_TTS`.
+
+<ElicitationsGroup message="Après recompilation et test :">
+  <Elicitation label="Bouton apparu" query="Le bouton Écouter les choix apparaît maintenant dans HaloKids."/>
+  <Elicitation label="Toujours absent" query="Le bouton est toujours absent, voici ce que dit DIAG_TTS dans Logcat."/>
+</ElicitationsGroup>
