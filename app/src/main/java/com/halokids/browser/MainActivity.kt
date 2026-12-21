@@ -19,6 +19,7 @@ import android.os.Message
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -523,6 +524,9 @@ class MainActivity : AppCompatActivity() {
         settings.useWideViewPort = true
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.userAgentString = settings.userAgentString.replace("; wv)", ")")
 
         webView.addJavascriptInterface(object {
             @JavascriptInterface
@@ -536,6 +540,14 @@ class MainActivity : AppCompatActivity() {
         }, "HaloBridge")
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                val msg = consoleMessage?.message() ?: return false
+                val src = consoleMessage.sourceId() ?: ""
+                val line = consoleMessage.lineNumber()
+                Log.d("HaloWeb", "[$src:$line] $msg")
+                return false
+            }
+
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
