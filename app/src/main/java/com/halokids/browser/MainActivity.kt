@@ -12,17 +12,19 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
@@ -39,6 +41,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.io.ByteArrayInputStream
 import java.util.Calendar
@@ -89,6 +93,135 @@ class MainActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
+    private val adShieldScript = """
+(function(){
+  try{
+  if(window.__haloShield) return; window.__haloShield=1;
+  if(/(^|\.)lecoinapprentissage\.netlify\.app$/i.test(location.hostname)) return;
+  function on(){try{return !window.HaloCfg||window.HaloCfg.adsOn();}catch(e){return true;}}
+  var KW=/(f[ée]licitations|bonus|casino|jackpot|gagnez|vous avez gagn|you have won|€\s?\d|\d\s?€|retirer de l.argent|transf[ée]rer de l.argent|\bvpn\b|essai gratuit|free trial|plus de 18 ans|over 18|autoriser|allow notifications|activer les notifications|mise [àa] jour (requise|disponible)|virus|1xbet|betway|rencontres? |sexy|xxx|gift card|click allow|cliquez sur .?autoriser)/i;
+  var SAFE=/(youtube\.com|youtube-nocookie\.com|vimeo\.com|dailymotion\.com)/i;
+  try{window.open=function(){return null;};}catch(e){}
+  try{if(window.Notification){Notification.requestPermission=function(){return Promise.resolve('denied');};}}catch(e){}
+  document.addEventListener('click',function(ev){
+    if(!on())return;
+    var a=ev.target&&ev.target.closest?ev.target.closest('a'):null;
+    if(a&&a.target==='_blank'&&a.hostname&&a.hostname!==location.hostname){ev.preventDefault();ev.stopPropagation();}
+  },true);
+  function cand(e,cs){
+    var pos=cs.position;if(pos!=='fixed'&&pos!=='absolute'&&pos!=='sticky')return false;
+    var z=parseInt(cs.zIndex,10)||0,r=e.getBoundingClientRect(),vw=innerWidth,vh=innerHeight;
+    var w=Math.min(r.right,vw)-Math.max(r.left,0),h=Math.min(r.bottom,vh)-Math.max(r.top,0);
+    if(w<=0||h<=0)return false;
+    var big=w*h>0.2*vw*vh;
+    return (pos==='fixed'&&(z>=100||big))||z>=1000||(big&&z>=10);
+  }
+  function hide(e){e.style.setProperty('display','none','important');e.setAttribute('data-halo-hidden','1');}
+  function scan(){
+    if(!on()||!document.body)return;
+    var list=document.body.querySelectorAll('div,a,iframe,aside,section,ins,center,form'),hits=[],i;
+    for(i=0;i<list.length;i++){
+      var e=list[i];if(e.getAttribute('data-halo-hidden'))continue;
+      var cs=getComputedStyle(e);
+      if(cs.display==='none'||cs.visibility==='hidden'||cs.pointerEvents==='none')continue;
+      var tag=e.tagName;
+      if(tag==='IFRAME'){
+        var src=e.src||'';
+        if(cs.position==='fixed'&&(parseInt(cs.zIndex,10)||0)>=1000&&!SAFE.test(src))hits.push(e);
+        continue;
+      }
+      if(!cand(e,cs))continue;
+      var t=e.textContent||'';
+      if(t.length<900&&KW.test(t)&&!e.querySelector('video')){hits.push(e);continue;}
+      if(tag==='A'&&cs.position!=='sticky'){
+        var r=e.getBoundingClientRect();
+        if(r.width*r.height>0.6*innerWidth*innerHeight&&!t.trim())hits.push(e);
+      }
+    }
+    for(i=0;i<hits.length;i++){
+      var inner=false;
+      for(var j=0;j<hits.length;j++){if(i!==j&&hits[i].contains(hits[j])){inner=true;break;}}
+      if(!inner)hide(hits[i]);
+    }
+  }
+  var tm=null;function later(){if(tm)return;tm=setTimeout(function(){tm=null;try{scan();}catch(e){}},400);}
+  function start(){
+    try{new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+    setInterval(function(){try{scan();}catch(e){}},1500);later();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+  }catch(e){}
+})();
+""".trimIndent()
+
+    private val extraAdHosts = listOf(
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google",
+        "popads.net", "popcash.net", "propellerads.com", "exoclick.com", "exosrv.com", "juicyads.com",
+        "trafficjunky.net", "adsterra.com", "clickadu.com", "hilltopads.net", "onclickads.net",
+        "admaven.com", "adcash.com", "mgid.com", "taboola.com", "outbrain.com", "revcontent.com",
+        "yllix.com", "a-ads.com", "ad-maven.com", "pushnice.com", "pushwhy.com", "notix.io",
+        "richpush.co", "adnxs.com", "criteo.com", "pubmatic.com", "rubiconproject.com", "openx.net",
+        "smartadserver.com", "adform.net", "amazon-adsystem.com", "moatads.com", "bidgear.com",
+        "ero-advertising.com", "tsyndicate.com", "realsrv.com",
+        "betwinner", "1xbet", "melbet", "mostbet", "parimatch", "bet365", "casino"
+    )
+
+    private fun isExtraAdUrl(url: String): Boolean {
+        val host = try { Uri.parse(url).host.orEmpty().lowercase() } catch (_: Exception) { "" }
+        if (host.isEmpty()) return false
+        return extraAdHosts.any { host.contains(it) }
+    }
+
+    private fun baseDomain(host: String): String {
+        val parts = host.lowercase().split(".").filter { it.isNotEmpty() }
+        return if (parts.size <= 2) parts.joinToString(".") else parts.takeLast(2).joinToString(".")
+    }
+
+    private val ttsPolyfill = """
+(function(){
+  if(window.speechSynthesis||!window.HaloTTS) return;
+  var cur={},n=0;
+  function Utt(t){this.text=t==null?'':String(t);this.lang='';this.voice=null;this.rate=1;this.pitch=1;this.volume=1;
+    this.onstart=null;this.onend=null;this.onerror=null;}
+  window.__haloTts=function(id,ev){
+    var u=cur[id];if(!u)return;
+    if(ev==='start'){if(u.onstart)try{u.onstart({});}catch(e){}}
+    else{delete cur[id];var f=ev==='error'?u.onerror:u.onend;if(f)try{f({});}catch(e){}}
+  };
+  window.speechSynthesis={
+    speaking:false,pending:false,paused:false,onvoiceschanged:null,
+    getVoices:function(){return [];},
+    speak:function(u){var id='u'+(++n);cur[id]=u;
+      try{window.HaloTTS.speak(id,u.text,u.lang||'',u.rate||1,u.pitch||1);}catch(e){window.__haloTts(id,'error');}},
+    cancel:function(){try{window.HaloTTS.cancel();}catch(e){}},
+    pause:function(){},resume:function(){},
+    addEventListener:function(){},removeEventListener:function(){}
+  };
+  window.SpeechSynthesisUtterance=Utt;
+})();
+""".trimIndent()
+
+    private fun jsEvt(id: String, ev: String) {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.__haloTts&&window.__haloTts('${id.replace("'", "")}','$ev')", null
+            )
+        }
+    }
+
+    private fun setupTts() {
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+        }
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) { utteranceId?.let { jsEvt(it, "start") } }
+            override fun onDone(utteranceId: String?) { utteranceId?.let { jsEvt(it, "end") } }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) { utteranceId?.let { jsEvt(it, "error") } }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { utteranceId?.let { jsEvt(it, "end") } }
+        })
+    }
+
     private val screenTimerRunnable = object : Runnable {
         override fun run() {
             if (!isScreenLocked) {
@@ -116,8 +249,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        initTts()
-
         fileChooserLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
@@ -144,6 +275,7 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         setupFullscreenContainer()
         setupResponsiveGrid()
+        setupTts()
         setupWebView()
         setupSmartHeader()
         setupListeners()
@@ -174,24 +306,6 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun initTts() {
-        try {
-            tts = TextToSpeech(this) { status ->
-                ttsReady = status == TextToSpeech.SUCCESS
-                if (ttsReady) {
-                    val langResult = tts?.setLanguage(Locale.FRENCH)
-                    if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts?.setLanguage(Locale.getDefault())
-                    }
-                }
-                Log.d("HaloWeb", "TTS init status=$status ready=$ttsReady")
-            }
-        } catch (e: Exception) {
-            ttsReady = false
-            Log.d("HaloWeb", "TTS init error: ${e.message}")
-        }
-    }
-
     private fun ensureDefaultLearningShortcut() {
         val prefs = getSharedPreferences("halokids_internal_flags", Context.MODE_PRIVATE)
         if (prefs.getBoolean("learning_shortcut_seeded", false)) return
@@ -219,7 +333,6 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         exitVideoFullscreen()
-        tts?.stop()
         timerHandler.removeCallbacks(screenTimerRunnable)
     }
 
@@ -234,7 +347,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun setSystemBarsHidden(hidden: Boolean) {
         try {
-            WindowCompat.setDecorFitsSystemWindows(window, !hidden)
+            if (Build.VERSION.SDK_INT >= 28) {
+                val attrs = window.attributes
+                attrs.layoutInDisplayCutoutMode = if (hidden) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
+                window.attributes = attrs
+            }
+        } catch (_: Exception) {
+        }
+        try {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             if (hidden) {
                 controller.systemBarsBehavior =
@@ -251,7 +375,7 @@ class MainActivity : AppCompatActivity() {
         container.setPadding(0, 0, 0, 0)
         container.translationX = 0f
         container.translationY = 0f
-        container.layoutParams = ViewGroup.LayoutParams(
+        container.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
@@ -269,7 +393,7 @@ class MainActivity : AppCompatActivity() {
         val container = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
-            layoutParams = ViewGroup.LayoutParams(
+            layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
@@ -350,6 +474,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (webView.visibility == View.VISIBLE && !isScreenLocked) {
+            if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                setSystemBarsHidden(true)
+                hideSmartHeader()
+            } else if (customView == null) {
+                setSystemBarsHidden(false)
+                showSmartHeader()
+            }
+        }
         setupResponsiveGrid()
         headerStackContainer?.post {
             lastStackHeight = 0
@@ -563,37 +696,36 @@ class MainActivity : AppCompatActivity() {
                     showBlockedPage(getString(R.string.reason_keyword_blocked, matchedKeyword))
                 }
             }
-
-            @JavascriptInterface
-            fun speakText(text: String) {
-                if (text.isBlank()) return
-                runOnUiThread {
-                    if (ttsReady) {
-                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "halo_tts")
-                    }
-                }
-            }
-
-            @JavascriptInterface
-            fun stopSpeech() {
-                runOnUiThread {
-                    tts?.stop()
-                }
-            }
-
-            @JavascriptInterface
-            fun isTtsAvailable(): Boolean = ttsReady
         }, "HaloBridge")
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                val msg = consoleMessage?.message() ?: return false
-                val src = consoleMessage.sourceId() ?: ""
-                val line = consoleMessage.lineNumber()
-                Log.d("HaloWeb", "[$src:$line] $msg")
-                return false
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun speak(id: String, text: String, lang: String, rate: Float, pitch: Float) {
+                val engine = tts
+                if (engine == null || !ttsReady || text.isBlank()) { jsEvt(id, "error"); return }
+                try {
+                    if (lang.isNotBlank()) engine.language = Locale.forLanguageTag(lang)
+                    engine.setSpeechRate(rate.coerceIn(0.3f, 2.0f))
+                    engine.setPitch(pitch.coerceIn(0.5f, 2.0f))
+                    engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+                } catch (_: Exception) { jsEvt(id, "error") }
             }
 
+            @JavascriptInterface
+            fun cancel() { try { tts?.stop() } catch (_: Exception) {} }
+        }, "HaloTTS")
+
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun adsOn(): Boolean = config.protectionEnabled && config.blockAds
+        }, "HaloCfg")
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(webView, ttsPolyfill, setOf("*"))
+            WebViewCompat.addDocumentStartJavaScript(webView, adShieldScript, setOf("*"))
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -659,7 +791,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                 val url = request?.url?.toString() ?: return super.shouldInterceptRequest(view, request)
-                if (config.protectionEnabled && config.blockAds && AdAndContentFilter.isAdUrl(url)) {
+                if (config.protectionEnabled && config.blockAds && (AdAndContentFilter.isAdUrl(url) || isExtraAdUrl(url))) {
                     runOnUiThread { incrementBlockedCount() }
                     return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
                 }
@@ -668,6 +800,16 @@ class MainActivity : AppCompatActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val targetUrl = request?.url?.toString() ?: return false
+                if (config.protectionEnabled && config.blockPopups && request.isForMainFrame &&
+                    !request.hasGesture() && !request.isRedirect
+                ) {
+                    val fromHost = try { Uri.parse(view?.url.orEmpty()).host.orEmpty() } catch (_: Exception) { "" }
+                    val toHost = request.url.host.orEmpty()
+                    if (fromHost.isNotEmpty() && toHost.isNotEmpty() && baseDomain(fromHost) != baseDomain(toHost)) {
+                        incrementBlockedCount()
+                        return true
+                    }
+                }
                 if (!targetUrl.startsWith("http://") && !targetUrl.startsWith("https://")) {
                     if (config.protectionEnabled && config.blockPopups) {
                         incrementBlockedCount()
@@ -689,152 +831,21 @@ class MainActivity : AppCompatActivity() {
                 isPageLoading = true
                 btnReloadStop.contentDescription = getString(R.string.btn_stop)
                 if (url != null) etUrl.setText(url)
-                injectSpeechBridgeShim(url)
                 injectHaloFilter()
-                injectExtraAdAndPopupShield()
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 isPageLoading = false
                 btnReloadStop.contentDescription = getString(R.string.btn_reload)
-                injectSpeechBridgeShim(url)
                 injectHaloFilter()
-                injectExtraAdAndPopupShield()
             }
         }
     }
 
-    private fun injectSpeechBridgeShim(url: String?) {
-        if (url == null || !url.contains("lecoinapprentissage.netlify.app", ignoreCase = true)) return
-        val shimScript = """
-            (function() {
-                if (!window.HaloBridge || !window.HaloBridge.speakText) return;
-                if (window.__haloSpeechShimInstalled) return;
-                window.__haloSpeechShimInstalled = true;
-
-                const nativeSynth = window.speechSynthesis;
-                const hasNativeVoices = !!(nativeSynth && typeof nativeSynth.getVoices === 'function' && nativeSynth.getVoices().length > 0);
-                if (hasNativeVoices) return;
-
-                const fakeVoice = {
-                    voiceURI: 'halokids-fr-FR',
-                    name: 'Voix Android (HaloKids)',
-                    lang: 'fr-FR',
-                    localService: true,
-                    default: true
-                };
-
-                class HaloUtterance {
-                    constructor(text) {
-                        this.text = text || '';
-                        this.lang = 'fr-FR';
-                        this.pitch = 1;
-                        this.rate = 1;
-                        this.volume = 1;
-                        this.voice = fakeVoice;
-                        this.onstart = null;
-                        this.onend = null;
-                        this.onerror = null;
-                    }
-                }
-
-                const synthShim = {
-                    pending: false,
-                    speaking: false,
-                    paused: false,
-                    onvoiceschanged: null,
-                    getVoices: function() { return [fakeVoice]; },
-                    speak: function(utterance) {
-                        const txt = typeof utterance === 'string' ? utterance : (utterance && utterance.text ? utterance.text : '');
-                        synthShim.speaking = true;
-                        if (utterance && typeof utterance.onstart === 'function') {
-                            try { utterance.onstart({ type: 'start', utterance: utterance }); } catch (_) {}
-                        }
-                        try { window.HaloBridge.speakText(txt); } catch (_) {}
-                        setTimeout(function() {
-                            synthShim.speaking = false;
-                            if (utterance && typeof utterance.onend === 'function') {
-                                try { utterance.onend({ type: 'end', utterance: utterance }); } catch (_) {}
-                            }
-                        }, Math.max(800, Math.min(8000, txt.length * 65)));
-                    },
-                    cancel: function() {
-                        synthShim.speaking = false;
-                        try { window.HaloBridge.stopSpeech && window.HaloBridge.stopSpeech(); } catch (_) {}
-                    },
-                    pause: function() { synthShim.paused = true; },
-                    resume: function() { synthShim.paused = false; },
-                    addEventListener: function(ev, fn) {
-                        if (ev === 'voiceschanged') synthShim.onvoiceschanged = fn;
-                    },
-                    removeEventListener: function() {}
-                };
-
-                try {
-                    if (!window.SpeechSynthesisUtterance) {
-                        window.SpeechSynthesisUtterance = HaloUtterance;
-                    }
-                } catch (_) {}
-
-                try {
-                    Object.defineProperty(window, 'speechSynthesis', {
-                        configurable: true,
-                        get: function() { return synthShim; }
-                    });
-                } catch (_) {
-                    try { window.speechSynthesis = synthShim; } catch (_) {}
-                }
-
-                if (typeof synthShim.onvoiceschanged === 'function') {
-                    try { synthShim.onvoiceschanged(); } catch (_) {}
-                }
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(shimScript, null)
-    }
-
-    private fun injectExtraAdAndPopupShield() {
-        if (!config.protectionEnabled || (!config.blockAds && !config.blockPopups)) return
-        val shieldScript = """
-            (function() {
-                if (window.__haloPopupShieldInstalled) return;
-                window.__haloPopupShieldInstalled = true;
-
-                try {
-                    window.open = function() { return null; };
-                } catch (_) {}
-
-                const scamRegex = /(bonus|disponible\s*€|transférer\s*de\s*l'argent|retirer\s*de\s*l'argent|plus\s*de\s*18\s*ans|confirmer\s*que\s*vous\s*avez|autoriser.*accéder)/i;
-
-                function removeScamOverlays() {
-                    try {
-                        const candidates = document.querySelectorAll('div, section, aside, dialog');
-                        for (let i = 0; i < candidates.length; i++) {
-                            const el = candidates[i];
-                            const style = window.getComputedStyle(el);
-                            const isOverlay = style.position === 'fixed' || style.position === 'absolute';
-                            if (!isOverlay) continue;
-                            const z = parseInt(style.zIndex || '0', 10);
-                            const txt = (el.innerText || '').trim();
-                            if (txt.length > 0 && txt.length < 500 && scamRegex.test(txt) && (z >= 10 || style.position === 'fixed')) {
-                                el.remove();
-                            }
-                        }
-                    } catch (_) {}
-                }
-
-                removeScamOverlays();
-                try {
-                    const mo = new MutationObserver(removeScamOverlays);
-                    mo.observe(document.documentElement || document.body, { childList: true, subtree: true });
-                } catch (_) {}
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(shieldScript, null)
-    }
-
     private fun injectHaloFilter() {
+        webView.evaluateJavascript(ttsPolyfill, null)
+        webView.evaluateJavascript(adShieldScript, null)
         val script = AdAndContentFilter.buildInjectionScript(config)
         if (script.isNotEmpty()) {
             webView.evaluateJavascript(script, null)
@@ -967,6 +978,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showHome() {
         exitVideoFullscreen()
+        setSystemBarsHidden(false)
         showSmartHeader()
         wasBrowsingBeforeLock = false
         webView.stopLoading()
