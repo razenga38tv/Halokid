@@ -514,6 +514,9 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -525,7 +528,7 @@ class MainActivity : AppCompatActivity() {
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.cacheMode = WebSettings.LOAD_NO_CACHE
         settings.userAgentString = settings.userAgentString.replace("; wv)", ")")
 
         webView.addJavascriptInterface(object {
@@ -692,6 +695,7 @@ class MainActivity : AppCompatActivity() {
                     progressBar.visibility = View.GONE
                     btnReloadStop.contentDescription = getString(R.string.btn_reload)
                 } else {
+                    webView.clearCache(true)
                     webView.reload()
                 }
             }
