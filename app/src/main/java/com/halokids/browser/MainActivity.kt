@@ -154,6 +154,30 @@ class MainActivity : AppCompatActivity() {
 })();
 """.trimIndent()
 
+    private val senpaiGateScript = """
+(function(){
+  try{
+    if(!/(^|\.)senpai-stream\.works$/i.test(location.hostname)) return;
+    if(window.__haloSenpaiGate) return; window.__haloSenpaiGate=1;
+    function cleanGate(){
+      var nodes=document.querySelectorAll('div,section,aside,dialog');
+      for(var i=0;i<nodes.length;i++){
+        var el=nodes[i];
+        var txt=(el.innerText||'').toLowerCase();
+        if(txt.indexOf('publicités à passer')!==-1 && txt.indexOf('découvrir premium')!==-1){
+          var cs=getComputedStyle(el);
+          if(cs.position==='fixed'||cs.position==='absolute'||parseInt(cs.zIndex,10)>=50){
+            el.style.setProperty('display','none','important');
+          }
+        }
+      }
+    }
+    cleanGate();
+    setInterval(cleanGate,1500);
+  }catch(e){}
+})();
+""".trimIndent()
+
     private val extraAdHosts = listOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google",
         "popads.net", "popcash.net", "propellerads.com", "exoclick.com", "exosrv.com", "juicyads.com",
@@ -723,6 +747,7 @@ class MainActivity : AppCompatActivity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(webView, ttsPolyfill, setOf("*"))
             WebViewCompat.addDocumentStartJavaScript(webView, adShieldScript, setOf("*"))
+            WebViewCompat.addDocumentStartJavaScript(webView, senpaiGateScript, setOf("*://senpai-stream.works/*", "*://*.senpai-stream.works/*"))
         }
 
         webView.webChromeClient = object : WebChromeClient() {
@@ -846,6 +871,9 @@ class MainActivity : AppCompatActivity() {
     private fun injectHaloFilter() {
         webView.evaluateJavascript(ttsPolyfill, null)
         webView.evaluateJavascript(adShieldScript, null)
+        if (webView.url?.contains("senpai-stream.works", ignoreCase = true) == true) {
+            webView.evaluateJavascript(senpaiGateScript, null)
+        }
         val script = AdAndContentFilter.buildInjectionScript(config)
         if (script.isNotEmpty()) {
             webView.evaluateJavascript(script, null)
