@@ -745,13 +745,14 @@ class MainActivity : AppCompatActivity() {
         }, "HaloCfg")
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, ttsPolyfill, setOf("*"))
-            WebViewCompat.addDocumentStartJavaScript(webView, adShieldScript, setOf("*"))
-            WebViewCompat.addDocumentStartJavaScript(
-                webView,
-                senpaiGateScript,
-                setOf("https://senpai-stream.works", "http://senpai-stream.works")
-            )
+            try {
+                WebViewCompat.addDocumentStartJavaScript(webView, ttsPolyfill, setOf("*"))
+            } catch (_: Exception) {
+            }
+            try {
+                WebViewCompat.addDocumentStartJavaScript(webView, adShieldScript, setOf("*"))
+            } catch (_: Exception) {
+            }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
