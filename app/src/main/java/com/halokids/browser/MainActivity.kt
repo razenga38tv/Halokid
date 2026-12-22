@@ -747,7 +747,11 @@ class MainActivity : AppCompatActivity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(webView, ttsPolyfill, setOf("*"))
             WebViewCompat.addDocumentStartJavaScript(webView, adShieldScript, setOf("*"))
-            WebViewCompat.addDocumentStartJavaScript(webView, senpaiGateScript, setOf("*://senpai-stream.works/*", "*://*.senpai-stream.works/*"))
+            WebViewCompat.addDocumentStartJavaScript(
+                webView,
+                senpaiGateScript,
+                setOf("https://senpai-stream.works", "http://senpai-stream.works")
+            )
         }
 
         webView.webChromeClient = object : WebChromeClient() {
