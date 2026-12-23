@@ -824,6 +824,11 @@ class MainActivity : AppCompatActivity() {
                 val transport = resultMsg?.obj as? WebView.WebViewTransport
                 if (transport != null && view != null) {
                     dismissPopupDialog()
+                    val originUrl = view.url.orEmpty()
+                    val originHost = try { Uri.parse(originUrl).host.orEmpty().lowercase() } catch (_: Exception) { "" }
+                    var promotedToMain = false
+                    val handler = Handler(Looper.getMainLooper())
+
                     val popupWebView = WebView(view.context).apply {
                         @Suppress("SetJavaScriptEnabled")
                         settings.javaScriptEnabled = true
@@ -833,13 +838,40 @@ class MainActivity : AppCompatActivity() {
                             settings.userAgentString = ua.replace("; wv", "")
                         }
                         webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
-                                val target = req?.url?.toString().orEmpty()
-                                if (target.startsWith("http://") || target.startsWith("https://")) {
-                                    v?.loadUrl(target)
+                            private fun maybePromote(target: String?): Boolean {
+                                if (promotedToMain || target.isNullOrBlank()) return false
+                                val targetHost = try { Uri.parse(target).host.orEmpty().lowercase() } catch (_: Exception) { "" }
+                                val sameSite = originHost.isNotEmpty() && targetHost.isNotEmpty() &&
+                                    baseDomain(originHost) == baseDomain(targetHost)
+                                if (sameSite) {
+                                    promotedToMain = true
+                                    handler.post {
+                                        dismissPopupDialog()
+                                        etUrl.setText(target)
+                                        view.loadUrl(target)
+                                    }
                                     return true
                                 }
+                                return false
+                            }
+
+                            override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                                val target = req?.url?.toString().orEmpty()
+                                if (maybePromote(target)) return true
+                                if (target.startsWith("http://") || target.startsWith("https://")) {
+                                    v?.loadUrl(target)
+                                }
                                 return true
+                            }
+
+                            override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
+                                super.onPageStarted(v, url, favicon)
+                                maybePromote(url)
+                            }
+
+                            override fun onPageFinished(v: WebView?, url: String?) {
+                                super.onPageFinished(v, url)
+                                maybePromote(url)
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
@@ -849,9 +881,17 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
-                    val dialog = AlertDialog.Builder(this@MainActivity)
+                    val dialog = androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
                         .setTitle("Fenêtre publicitaire")
                         .setView(popupWebView)
+                        .setNeutralButton("Ouvrir ici") { _, _ ->
+                            val currentTarget = activePopupWebView?.url
+                            dismissPopupDialog()
+                            if (!currentTarget.isNullOrBlank()) {
+                                etUrl.setText(currentTarget)
+                                view.loadUrl(currentTarget)
+                            }
+                        }
                         .setPositiveButton("Fermer et continuer") { _, _ ->
                             dismissPopupDialog()
                         }
