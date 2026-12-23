@@ -1,4 +1,4 @@
-package com.halokids.browser
+code = r'''package com.halokids.browser
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -89,6 +89,8 @@ class MainActivity : AppCompatActivity() {
     private var fullscreenContainer: FrameLayout? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var fileChooserLauncher: ActivityResultLauncher<Intent>
+    private var activePopupDialog: AlertDialog? = null
+    private var activePopupWebView: WebView? = null
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -289,7 +291,9 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (customView != null) {
+                if (activePopupDialog?.isShowing == true) {
+                    dismissPopupDialog()
+                } else if (customView != null) {
                     exitVideoFullscreen()
                 } else if (isScreenLocked) {
                     promptUnlockPin()
@@ -309,6 +313,20 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    private fun dismissPopupDialog() {
+        try {
+            activePopupWebView?.stopLoading()
+            activePopupWebView?.destroy()
+        } catch (_: Exception) {
+        }
+        activePopupWebView = null
+        try {
+            activePopupDialog?.dismiss()
+        } catch (_: Exception) {
+        }
+        activePopupDialog = null
     }
 
     private fun ensureDefaultLearningShortcut() {
@@ -342,6 +360,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        dismissPopupDialog()
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
         tts?.stop()
@@ -692,7 +711,6 @@ class MainActivity : AppCompatActivity() {
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
 
-        // Standard mobile Chrome-like User-Agent (removes "; wv" marker)
         val defaultUa = settings.userAgentString.orEmpty()
         if (defaultUa.contains("; wv")) {
             settings.userAgentString = defaultUa.replace("; wv", "")
@@ -803,23 +821,50 @@ class MainActivity : AppCompatActivity() {
                     }
                     return false
                 }
-                // When popups are allowed (e.g., to pass ad gates like on senpai-stream.works),
-                // load the target URL in the current WebView instead of dropping the click.
                 val transport = resultMsg?.obj as? WebView.WebViewTransport
                 if (transport != null && view != null) {
-                    val tempWebView = WebView(view.context).apply {
+                    dismissPopupDialog()
+                    val popupWebView = WebView(view.context).apply {
+                        @Suppress("SetJavaScriptEnabled")
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        val ua = settings.userAgentString.orEmpty()
+                        if (ua.contains("; wv")) {
+                            settings.userAgentString = ua.replace("; wv", "")
+                        }
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
-                                val target = req?.url?.toString()
-                                if (!target.isNullOrBlank()) {
-                                    view.loadUrl(target)
+                                val target = req?.url?.toString().orEmpty()
+                                if (target.startsWith("http://") || target.startsWith("https://")) {
+                                    v?.loadUrl(target)
+                                    return true
                                 }
-                                v?.destroy()
                                 return true
                             }
                         }
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onCloseWindow(window: WebView?) {
+                                dismissPopupDialog()
+                            }
+                        }
                     }
-                    transport.webView = tempWebView
+
+                    val dialog = AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Fenêtre publicitaire")
+                        .setView(popupWebView)
+                        .setPositiveButton("Fermer et continuer") { _, _ ->
+                            dismissPopupDialog()
+                        }
+                        .setOnCancelListener {
+                            dismissPopupDialog()
+                        }
+                        .create()
+
+                    activePopupWebView = popupWebView
+                    activePopupDialog = dialog
+                    dialog.show()
+
+                    transport.webView = popupWebView
                     resultMsg.sendToTarget()
                     return true
                 }
@@ -1512,3 +1557,9 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 }
+'''
+
+with open("MainActivity-v5.kt", "w", encoding="utf-8") as f:
+    f.write(code)
+
+print("MainActivity-v5.kt généré.")
