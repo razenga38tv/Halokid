@@ -97,102 +97,57 @@ class MainActivity : AppCompatActivity() {
 (function(){
   try{
   if(window.__haloShield) return; window.__haloShield=1;
-  if(/(^|\.)(lecoinapprentissage\.netlify\.app|youtube\.com|youtube-nocookie\.com|youtu\.be)$/i.test(location.hostname)) return;
-  var top_=(window.top===window),okAt=0,okVal=true;
-  function on(){
-    var n=Date.now();if(n-okAt<3000)return okVal;okAt=n;
-    try{okVal=!window.HaloCfg||window.HaloCfg.adsOn();}catch(e){okVal=true;}return okVal;
-  }
+  if(/(^|\.)lecoinapprentissage\.netlify\.app$/i.test(location.hostname)) return;
+  function on(){try{return !window.HaloCfg||window.HaloCfg.adsOn();}catch(e){return true;}}
   var KW=/(f[ée]licitations|bonus|casino|jackpot|gagnez|vous avez gagn|you have won|€\s?\d|\d\s?€|retirer de l.argent|transf[ée]rer de l.argent|\bvpn\b|essai gratuit|free trial|plus de 18 ans|over 18|autoriser|allow notifications|activer les notifications|mise [àa] jour (requise|disponible)|virus|1xbet|betway|rencontres? |sexy|xxx|gift card|click allow|cliquez sur .?autoriser)/i;
   var SAFE=/(youtube\.com|youtube-nocookie\.com|vimeo\.com|dailymotion\.com)/i;
   try{window.open=function(){return null;};}catch(e){}
   try{if(window.Notification){Notification.requestPermission=function(){return Promise.resolve('denied');};}}catch(e){}
-  try{
-    var oc=HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click=function(){
-      if(on()&&(this.target==='_blank'||(this.hostname&&this.hostname!==location.hostname)))return;
-      return oc.apply(this,arguments);
-    };
-  }catch(e){}
   document.addEventListener('click',function(ev){
     if(!on())return;
     var a=ev.target&&ev.target.closest?ev.target.closest('a'):null;
     if(a&&a.target==='_blank'&&a.hostname&&a.hostname!==location.hostname){ev.preventDefault();ev.stopPropagation();}
   },true);
-  function hide(e){e.style.setProperty('display','none','important');e.setAttribute('data-halo-hidden','1');}
-  function area(e){var r=e.getBoundingClientRect(),vw=innerWidth,vh=innerHeight;
-    var w=Math.min(r.right,vw)-Math.max(r.left,0),h=Math.min(r.bottom,vh)-Math.max(r.top,0);return (w>0&&h>0)?w*h/(vw*vh):0;}
   function cand(e,cs){
     var pos=cs.position;if(pos!=='fixed'&&pos!=='absolute'&&pos!=='sticky')return false;
-    var z=parseInt(cs.zIndex,10)||0,a=area(e);if(!a)return false;
-    return (pos==='fixed'&&(z>=100||a>0.2))||z>=1000||(a>0.2&&z>=10);
+    var z=parseInt(cs.zIndex,10)||0,r=e.getBoundingClientRect(),vw=innerWidth,vh=innerHeight;
+    var w=Math.min(r.right,vw)-Math.max(r.left,0),h=Math.min(r.bottom,vh)-Math.max(r.top,0);
+    if(w<=0||h<=0)return false;
+    var big=w*h>0.2*vw*vh;
+    return (pos==='fixed'&&(z>=100||big))||z>=1000||(big&&z>=10);
   }
-  function hijack(e,cs){
-    var p=e.parentNode;if(p!==document.body&&p!==document.documentElement)return false;
-    if(cs.position!=='fixed'&&cs.position!=='absolute')return false;
-    if(e.querySelector&&e.querySelector('video'))return false;
-    if((e.textContent||'').trim())return false;
-    if(e.tagName==='IMG')return false;
-    return area(e)>0.4;
-  }
-  function judge(e){
-    if(!e||e.nodeType!==1||e===document.body||e===document.documentElement||e.getAttribute('data-halo-hidden'))return false;
-    var cs=getComputedStyle(e);
-    if(cs.display==='none'||cs.visibility==='hidden'||cs.pointerEvents==='none')return false;
-    var tag=e.tagName;
-    if(tag==='VIDEO'||tag==='CANVAS')return false;
-    if(tag==='IFRAME'){return cs.position==='fixed'&&(parseInt(cs.zIndex,10)||0)>=1000&&!SAFE.test(e.src||'');}
-    if(hijack(e,cs))return true;
-    if(!cand(e,cs))return false;
-    var t=e.textContent||'';
-    return t.length<900&&KW.test(t)&&!e.querySelector('video');
-  }
-  function scanNode(root,hits){
-    if(root.nodeType!==1)return;
-    if(judge(root))hits.push(root);
-    var list=root.querySelectorAll?root.querySelectorAll('div,a,iframe,aside,section,ins,center,form'):[],n=Math.min(list.length,600);
-    for(var i=0;i<n;i++)if(judge(list[i]))hits.push(list[i]);
-  }
-  function apply(hits){
-    for(var i=0;i<hits.length;i++){
+  function hide(e){e.style.setProperty('display','none','important');e.setAttribute('data-halo-hidden','1');}
+  function scan(){
+    if(!on()||!document.body)return;
+    var list=document.body.querySelectorAll('div,a,iframe,aside,section,ins,center,form'),hits=[],i;
+    for(i=0;i<list.length;i++){
+      var e=list[i];if(e.getAttribute('data-halo-hidden'))continue;
+      var cs=getComputedStyle(e);
+      if(cs.display==='none'||cs.visibility==='hidden'||cs.pointerEvents==='none')continue;
+      var tag=e.tagName;
+      if(tag==='IFRAME'){
+        var src=e.src||'';
+        if(cs.position==='fixed'&&(parseInt(cs.zIndex,10)||0)>=1000&&!SAFE.test(src))hits.push(e);
+        continue;
+      }
+      if(!cand(e,cs))continue;
+      var t=e.textContent||'';
+      if(t.length<900&&KW.test(t)&&!e.querySelector('video')){hits.push(e);continue;}
+      if(tag==='A'&&cs.position!=='sticky'){
+        var r=e.getBoundingClientRect();
+        if(r.width*r.height>0.6*innerWidth*innerHeight&&!t.trim())hits.push(e);
+      }
+    }
+    for(i=0;i<hits.length;i++){
       var inner=false;
       for(var j=0;j<hits.length;j++){if(i!==j&&hits[i].contains(hits[j])){inner=true;break;}}
       if(!inner)hide(hits[i]);
     }
   }
-  /* Neutralise le voile invisible AVANT que le tap n'arrive : un seul appui suffit */
-  function guard(ev){
-    if(!on())return;
-    try{
-      var t=ev.touches&&ev.touches[0]?ev.touches[0]:ev,x=t.clientX,y=t.clientY;
-      var els=document.elementsFromPoint(x,y),hits=[];
-      for(var i=0;i<els.length;i++){
-        var e=els[i];
-        if(e.tagName==='VIDEO'||e.tagName==='HTML'||e.tagName==='BODY')break;
-        if(judge(e))hits.push(e);
-        else{var a=e.tagName==='A'?e:null;
-          if(a&&a.target==='_blank'&&a.hostname&&a.hostname!==location.hostname&&!(a.textContent||'').trim())hits.push(e);}
-      }
-      apply(hits);
-    }catch(e){}
-  }
-  document.addEventListener('pointerdown',guard,true);
-  document.addEventListener('touchstart',guard,{capture:true,passive:true});
-  var pending=[],tm=null;
-  function later(){if(tm)return;tm=setTimeout(function(){
-    tm=null;if(!on()){pending=[];return;}
-    var nodes=pending;pending=[];var hits=[];
-    for(var i=0;i<nodes.length&&i<80;i++){try{if(nodes[i].isConnected)scanNode(nodes[i],hits);}catch(e){}}
-    apply(hits);
-  },500);}
-  function full(){try{if(!on()||!document.body)return;var h=[];scanNode(document.body,h);apply(h);}catch(e){}}
+  var tm=null;function later(){if(tm)return;tm=setTimeout(function(){tm=null;try{scan();}catch(e){}},400);}
   function start(){
-    try{new MutationObserver(function(ms){
-      for(var i=0;i<ms.length;i++){var a=ms[i].addedNodes;for(var j=0;j<a.length;j++)if(a[j].nodeType===1)pending.push(a[j]);}
-      if(pending.length)later();
-    }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
-    setTimeout(full,800);setTimeout(full,2500);setTimeout(full,6000);
-    setInterval(function(){if(!document.hidden)full();},top_?8000:12000);
+    try{new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+    setInterval(function(){try{scan();}catch(e){}},1500);later();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
   }catch(e){}
@@ -495,9 +450,7 @@ class MainActivity : AppCompatActivity() {
 
         customView = null
         customViewCallback = null
-        val landscapeWeb = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-            webView.visibility == View.VISIBLE && !isScreenLocked
-        setSystemBarsHidden(landscapeWeb)
+        setSystemBarsHidden(false)
         try {
             fullscreenContainer?.apply {
                 setPadding(0, 0, 0, 0)
@@ -751,7 +704,7 @@ class MainActivity : AppCompatActivity() {
                 val engine = tts
                 if (engine == null || !ttsReady || text.isBlank()) { jsEvt(id, "error"); return }
                 try {
-                    if (lang.isNotBlank()) engine.setLanguage(Locale.forLanguageTag(lang))
+                    if (lang.isNotBlank()) engine.language = Locale.forLanguageTag(lang)
                     engine.setSpeechRate(rate.coerceIn(0.3f, 2.0f))
                     engine.setPitch(pitch.coerceIn(0.5f, 2.0f))
                     engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
@@ -846,13 +799,12 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val req = request ?: return false
-                val targetUrl = req.url?.toString() ?: return false
-                if (config.protectionEnabled && config.blockPopups && req.isForMainFrame &&
-                    !req.hasGesture() && !req.isRedirect
+                val targetUrl = request?.url?.toString() ?: return false
+                if (config.protectionEnabled && config.blockPopups && request.isForMainFrame &&
+                    !request.hasGesture() && !request.isRedirect
                 ) {
                     val fromHost = try { Uri.parse(view?.url.orEmpty()).host.orEmpty() } catch (_: Exception) { "" }
-                    val toHost = req.url?.host.orEmpty()
+                    val toHost = request.url.host.orEmpty()
                     if (fromHost.isNotEmpty() && toHost.isNotEmpty() && baseDomain(fromHost) != baseDomain(toHost)) {
                         incrementBlockedCount()
                         return true
@@ -892,10 +844,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun injectHaloFilter() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            webView.evaluateJavascript(ttsPolyfill, null)
-            webView.evaluateJavascript(adShieldScript, null)
-        }
+        webView.evaluateJavascript(ttsPolyfill, null)
+        webView.evaluateJavascript(adShieldScript, null)
         val script = AdAndContentFilter.buildInjectionScript(config)
         if (script.isNotEmpty()) {
             webView.evaluateJavascript(script, null)
