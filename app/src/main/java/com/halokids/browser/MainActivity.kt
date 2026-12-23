@@ -1,4 +1,4 @@
-code = r'''package com.halokids.browser
+package com.halokids.browser
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -1482,7 +1482,7 @@ class MainActivity : AppCompatActivity() {
                 hint = "JSON"
                 minLines = 3
             }
-            AlertDialog.Builder(this)
+            androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(getString(R.string.btn_import_backup))
                 .setView(importInput)
                 .setPositiveButton(getString(R.string.btn_import_backup)) { _, _ ->
@@ -1498,7 +1498,7 @@ class MainActivity : AppCompatActivity() {
                 .show()
         }
 
-        AlertDialog.Builder(this)
+        androidx.appcompat.app.AlertDialog.Builder(this)
             .setView(view)
             .setPositiveButton(getString(R.string.btn_save)) { _, _ ->
                 val parsedKeywords = etKeywords.text.toString()
@@ -1557,9 +1557,3 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 }
-'''
-
-with open("MainActivity-v5.kt", "w", encoding="utf-8") as f:
-    f.write(code)
-
-print("MainActivity-v5.kt généré.")
