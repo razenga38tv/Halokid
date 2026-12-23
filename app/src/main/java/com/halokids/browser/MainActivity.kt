@@ -230,6 +230,17 @@ class MainActivity : AppCompatActivity() {
   window.__haloYt=1;
   function on(){try{return !window.HaloCfg||window.HaloCfg.popupsOn();}catch(e){return true;}}
   var last=0;
+  function addStyle(){
+    try{
+      if(document.getElementById('halo-yt-style'))return;
+      var st=document.createElement('style');st.id='halo-yt-style';
+      st.textContent='.ytp-videowall-still,.ytp-ce-element,.ytp-suggestion-set,.ytp-endscreen-content a,a.ytp-title-link,.ytp-title-channel,.ytp-title-beacon,.ytp-pause-overlay a{pointer-events:none!important}';
+      var host=document.head||document.documentElement;if(host)host.appendChild(st);
+    }catch(e){}
+  }
+  addStyle();
+  document.addEventListener('DOMContentLoaded',addStyle);
+  setInterval(addStyle,700);
   function stop(ev){
     if(!on())return;
     var t=ev.target;if(!t||!t.closest)return;
