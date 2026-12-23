@@ -98,10 +98,11 @@ class MainActivity : AppCompatActivity() {
   try{
   if(window.__haloShield) return; window.__haloShield=1;
   if(/(^|\.)lecoinapprentissage\.netlify\.app$/i.test(location.hostname)) return;
+  if(/(^|\.)senpai-stream\.works$/i.test(location.hostname)) return;
   function on(){try{return !window.HaloCfg||window.HaloCfg.adsOn();}catch(e){return true;}}
   var KW=/(f[ée]licitations|bonus|casino|jackpot|gagnez|vous avez gagn|you have won|€\s?\d|\d\s?€|retirer de l.argent|transf[ée]rer de l.argent|\bvpn\b|essai gratuit|free trial|plus de 18 ans|over 18|autoriser|allow notifications|activer les notifications|mise [àa] jour (requise|disponible)|virus|1xbet|betway|rencontres? |sexy|xxx|gift card|click allow|cliquez sur .?autoriser)/i;
   var SAFE=/(youtube\.com|youtube-nocookie\.com|vimeo\.com|dailymotion\.com)/i;
-  try{window.open=function(){return null;};}catch(e){}
+  try{window.open=function(){if(!on()){return null;}return null;};}catch(e){}
   try{if(window.Notification){Notification.requestPermission=function(){return Promise.resolve('denied');};}}catch(e){}
   document.addEventListener('click',function(ev){
     if(!on())return;
@@ -154,30 +155,6 @@ class MainActivity : AppCompatActivity() {
 })();
 """.trimIndent()
 
-    private val senpaiGateScript = """
-(function(){
-  try{
-    if(!/(^|\.)senpai-stream\.works$/i.test(location.hostname)) return;
-    if(window.__haloSenpaiGate) return; window.__haloSenpaiGate=1;
-    function cleanGate(){
-      var nodes=document.querySelectorAll('div,section,aside,dialog');
-      for(var i=0;i<nodes.length;i++){
-        var el=nodes[i];
-        var txt=(el.innerText||'').toLowerCase();
-        if(txt.indexOf('publicités à passer')!==-1 && txt.indexOf('découvrir premium')!==-1){
-          var cs=getComputedStyle(el);
-          if(cs.position==='fixed'||cs.position==='absolute'||parseInt(cs.zIndex,10)>=50){
-            el.style.setProperty('display','none','important');
-          }
-        }
-      }
-    }
-    cleanGate();
-    setInterval(cleanGate,1500);
-  }catch(e){}
-})();
-""".trimIndent()
-
     private val extraAdHosts = listOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google",
         "popads.net", "popcash.net", "propellerads.com", "exoclick.com", "exosrv.com", "juicyads.com",
@@ -194,6 +171,10 @@ class MainActivity : AppCompatActivity() {
         val host = try { Uri.parse(url).host.orEmpty().lowercase() } catch (_: Exception) { "" }
         if (host.isEmpty()) return false
         return extraAdHosts.any { host.contains(it) }
+    }
+
+    private fun isSenpaiUrl(url: String?): Boolean {
+        return url?.contains("senpai-stream.works", ignoreCase = true) == true
     }
 
     private fun baseDomain(host: String): String {
@@ -711,6 +692,12 @@ class MainActivity : AppCompatActivity() {
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
 
+        // Standard mobile Chrome-like User-Agent (removes "; wv" marker)
+        val defaultUa = settings.userAgentString.orEmpty()
+        if (defaultUa.contains("; wv")) {
+            settings.userAgentString = defaultUa.replace("; wv", "")
+        }
+
         webView.addJavascriptInterface(object {
             @JavascriptInterface
             fun onPageBlocked(matchedKeyword: String) {
@@ -749,9 +736,11 @@ class MainActivity : AppCompatActivity() {
                 WebViewCompat.addDocumentStartJavaScript(webView, ttsPolyfill, setOf("*"))
             } catch (_: Exception) {
             }
-            try {
-                WebViewCompat.addDocumentStartJavaScript(webView, adShieldScript, setOf("*"))
-            } catch (_: Exception) {
+            if (config.protectionEnabled && config.blockAds) {
+                try {
+                    WebViewCompat.addDocumentStartJavaScript(webView, adShieldScript, setOf("*"))
+                } catch (_: Exception) {
+                }
             }
         }
 
@@ -814,6 +803,26 @@ class MainActivity : AppCompatActivity() {
                     }
                     return false
                 }
+                // When popups are allowed (e.g., to pass ad gates like on senpai-stream.works),
+                // load the target URL in the current WebView instead of dropping the click.
+                val transport = resultMsg?.obj as? WebView.WebViewTransport
+                if (transport != null && view != null) {
+                    val tempWebView = WebView(view.context).apply {
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                                val target = req?.url?.toString()
+                                if (!target.isNullOrBlank()) {
+                                    view.loadUrl(target)
+                                }
+                                v?.destroy()
+                                return true
+                            }
+                        }
+                    }
+                    transport.webView = tempWebView
+                    resultMsg.sendToTarget()
+                    return true
+                }
                 return super.onCreateWindow(view, isDialog, isUserGesture, resultMsg)
             }
         }
@@ -875,9 +884,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun injectHaloFilter() {
         webView.evaluateJavascript(ttsPolyfill, null)
-        webView.evaluateJavascript(adShieldScript, null)
-        if (webView.url?.contains("senpai-stream.works", ignoreCase = true) == true) {
-            webView.evaluateJavascript(senpaiGateScript, null)
+        if (config.protectionEnabled && config.blockAds && !isSenpaiUrl(webView.url)) {
+            webView.evaluateJavascript(adShieldScript, null)
         }
         val script = AdAndContentFilter.buildInjectionScript(config)
         if (script.isNotEmpty()) {
